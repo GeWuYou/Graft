@@ -233,3 +233,32 @@
   - `tests/conformance/docker-runtime-agent/build_api.py`
 - Updated at:
   2026-11-16
+
+## LESSON-BACKEND-AGENT-REFUSAL-CLASSIFICATION-001：面向 Agent 的拒绝必须区分身份失效与状态冲突
+
+- Status: active
+- Level: L1
+- Applies to:
+  - `server/internal/httpx` 中 Agent ledger 路由（claim、renew、material、result、receipt、log）的拒绝响应
+  - `server/agents/docker-runtime-agent` 对非 2xx 响应的失败关闭处理
+- Source:
+  - 2026-12-05 隔离验收实跑：回执路由对已过期租约回 401，Agent 把它当作身份失效并永久停止领取；认领被准入拒绝时回 500 泛化错误。服务端与 Agent 两侧的单测都通过，问题只在 agent 模式实跑中暴露（#392、PR #388）。
+- Problem:
+  Agent 把 401/403 定义为身份失效：保留中断 journal、清空内存态并转去用一次性 bootstrap 令牌重新注册，此后不再领取，直到进程重启。路由若把非身份性的拒绝（租约已关闭、状态冲突、准入未就绪）也表达为 401，任何一次长于租约 TTL 的中断都会让 Agent 永久停摆，而两侧各自的单测仍然是绿的。
+- Correct pattern:
+  每条 Agent 路由按原因分类表达拒绝：身份失效回 401/403；租约已关闭或已被服务端收敛回 409；租约不存在回 404；执行准入未就绪回 503 并带规范响应码。已关闭租约的回执先经不依赖存活性的只读读取完成归属与 capability 校验，再交由按 fence 令牌的结算事务裁决。
+- Anti-pattern:
+  让续租、取材、回执等路由共用"租约必须存活"的句柄检查并对一切拒绝回 401；对准入拒绝回 500 / `common.internal_error`；用两侧各自的单测代替对状态码契约的联合验证。
+- Enforcement:
+  路由测试按拒绝原因表驱动，逐个断言非身份拒绝的状态码（`TestExecutionRoutesAnswerClosedLeaseReceiptsWithoutIdentityFailure`）；Agent 路由的变更必须在合并修订上通过 agent 模式隔离实跑。
+- Promotion:
+  - AGENTS.md: no
+  - Design doc: no
+- Related:
+  - `LESSON-BACKEND-AGENT-EXECUTION-AUTHORITY-001`
+  - `LESSON-BACKEND-ENTRYPOINT-EVIDENCE-001`
+  - `LESSON-GOVERNANCE-ACCEPTANCE-SCENARIO-ISOLATION-001`
+  - `ai-plan/public/runtime-diagnostics-recovery/traces/runtime-diagnostics-recovery-trace.md`
+  - 续租路由的同类残留风险由 #393 跟踪
+- Updated at:
+  2026-12-05
