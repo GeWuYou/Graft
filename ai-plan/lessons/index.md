@@ -35,6 +35,8 @@
 | LESSON-WEB-UI-SELECTOR-AUTHORITY-001   | 多来源选择器必须保留用户意图并独立表达可用性   | web-ui     |    L1 | active | `ai-plan/lessons/web-ui.md`     | -                                                                         |
 | LESSON-WEB-UI-TAB-INDICATOR-001       | TDesign Tab 指示条必须定位在完整激活导航项边缘 | web-ui     |    L1 | active | `ai-plan/lessons/web-ui.md`     | -                                                                         |
 | LESSON-GOVERNANCE-GIT-ENV-ISOLATION-001 | Git fixture 测试不能继承真实工作树定位变量 | governance | L1 | active | `ai-plan/lessons/governance.md` | - |
+| LESSON-BACKEND-AGENT-REFUSAL-CLASSIFICATION-001 | 面向 Agent 的拒绝必须区分身份失效与状态冲突 | backend | L1 | active | `ai-plan/lessons/backend.md` | - |
+| LESSON-GOVERNANCE-ACCEPTANCE-SCENARIO-ISOLATION-001 | 验收场景必须归还它破坏的前置条件 | governance | L1 | active | `ai-plan/lessons/governance.md` | - |
 
 ## Promoted Rules
 

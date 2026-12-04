@@ -45,8 +45,11 @@ closeout:
 ## Current Recovery Point
 
 - PR #376 diagnostics projection and the bounded auto-recovery round (PR #380 with #382/#383/#387) are
-  merged; PR #388 carries corrections 13-14 (self-healing admission follow-ups, closed-lease receipts).
-- Remaining acceptance: the full live agent-mode probe on the merged revision (recovery scenarios).
+  merged; PR #388 (corrections 13-14: self-healing admission follow-ups, closed-lease receipts) and
+  PR #396 (correction 15: probe restores the agent after claim rejection, budget healthcheck window)
+  are merged.
+- Acceptance complete: the fresh agent-mode probe on e770b2516 passed both recovery scenarios in the
+  same probe. Open follow-up outside this topic: #393 (renewal route answers 401 for an expired lease).
 
 ## Task Checklist
 
@@ -58,7 +61,8 @@ closeout:
       needs_attention untouched, idempotent claim replay, multi-leg atomic resume, rejected resume rollback.
 - [x] Harness scenarios: compose-material-stage-code (local gate); agent-claim-admission-rejected,
       agent-recovery-resume, agent-recovery-budget-exhausted (agent gate) with probe/helper unit tests.
-- [ ] Full live harness probe on a registered agent-mode fixture (developer primary checkout after merge).
+- [x] Full live harness probe on a registered agent-mode fixture (developer primary checkout after merge):
+      e770b2516, 27 scenarios at their expected verdict, exit 0.
 
 ## Acceptance Conditions
 

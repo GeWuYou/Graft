@@ -36,5 +36,15 @@
   interruption converged to auto_recovery_budget_exhausted (attempt 2 of 2, same container, 200s).
 - Evidence: go test modules/task -race, httpx, agents, validate backend, page test, lint:i18n,
   openapi-check/breaking pass; harness unit tests; live agent-mode probe on a185b377b plus the
-  retained-fixture diagnostic run. Remaining acceptance: one fresh full probe on the merged
-  revision with both recovery scenarios passed.
+  retained-fixture diagnostic run.
+
+## 2026-12-05 Acceptance on the merged revision (PR #396, merged e770b2516)
+
+- Fresh agent-mode probe on e770b2516 with the three conformance images rebuilt at that revision:
+  27 scenarios reached their expected verdict (26 passed, agent-offline observed by design), exit 0.
+- Both recovery scenarios passed in the same probe: agent-recovery-resume (task success, same
+  container and StartedAt, attempt 2), agent-claim-admission-rejected (restored_ready true,
+  execution_ready) and agent-recovery-budget-exhausted (needs_attention,
+  auto_recovery_budget_exhausted, class internal, attempt 2 of 2, same container).
+- The topic's acceptance is complete. Open follow-up outside this topic: #393 (the renewal route
+  still answers 401 for an expired lease).

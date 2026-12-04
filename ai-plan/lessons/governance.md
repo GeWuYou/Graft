@@ -284,3 +284,29 @@
   - ai-plan/public/archive/ai-guidance-streamlining/todos/ai-guidance-streamlining-tracking.md
 - Updated at:
   2026-09-13
+
+## LESSON-GOVERNANCE-ACCEPTANCE-SCENARIO-ISOLATION-001：验收场景必须归还它破坏的前置条件
+
+- Status: active
+- Level: L1
+- Applies to:
+  - `scripts/validate_docker_isolated.py` 及其他共享同一 fixture 的顺序式验收探针
+- Source:
+  - 2026-12-05 agent 模式隔离实跑：认领拒绝场景把 Agent 留在失败关闭状态，其后的预算耗尽场景连续多次被记为 `unverified`，掩盖了该场景自身的健康检查缺陷（#394、PR #396）。
+- Problem:
+  顺序执行的验收场景共享同一套服务。一个场景破坏的前置条件（这里是需要一个可领取的 Agent）若不归还，后续场景只能记为"未验证"；未验证不是失败，不会触发诊断，真正的缺陷会在多次实跑中隐身。
+- Correct pattern:
+  每个场景在结束前归还自己破坏的前置条件（重启代理并等待执行准入就绪），并把归还后的状态随场景结果一并记录。为"在飞窗口"设计的夹具按实测时序推导：健康检查的 timeout 大于其 sleep，首次探测成功的时刻晚于最坏情况下的重放领取时刻（租约 TTL、收敛巡检周期与重启耗时之和）。
+- Anti-pattern:
+  指望下一个场景顺手恢复上一个场景的副作用；默认前置条件成立而不记录；连续接受 `unverified` 而不去诊断原因。
+- Enforcement:
+  场景单测断言归还步骤及其记录字段；合并修订上的实跑对必需场景必须得到明确结论，`unverified` 被 `require_agent_acceptance` 计为未完成。
+- Promotion:
+  - AGENTS.md: no
+  - Design doc: no
+- Related:
+  - `LESSON-BACKEND-ENTRYPOINT-EVIDENCE-001`
+  - `LESSON-BACKEND-AGENT-REFUSAL-CLASSIFICATION-001`
+  - `scripts/test_validate_docker_isolated.py`
+- Updated at:
+  2026-12-05
