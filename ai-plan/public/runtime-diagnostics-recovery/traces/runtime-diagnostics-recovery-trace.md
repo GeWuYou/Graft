@@ -25,5 +25,16 @@
   leases now pass the same ownership and capability checks as live leases through a
   liveness-independent lease read, then settle under the fence token (running/unknown stages,
   idempotent replay) or answer 409/404 instead of 401.
+- 15 (live run on a185b377b, harness): agent-recovery-resume passed for the first time (task
+  success, same container and StartedAt, attempt 2). agent-recovery-budget-exhausted stayed
+  unverified: the claim-admission scenario leaves the rejected agent fail-closed until a process
+  restart (one-time bootstrap token), so readiness stayed agent_unavailable; and its healthcheck
+  timed out before the replay, making the container unhealthy and the replayed up fail at once.
+  The scenario now restarts the agent and waits for readiness; the healthcheck timeout exceeds
+  its sleep so the replay waits in flight. A diagnostic run of the corrected probe on the
+  retained fixture passed both: readiness returned to execution_ready, and the second
+  interruption converged to auto_recovery_budget_exhausted (attempt 2 of 2, same container, 200s).
 - Evidence: go test modules/task -race, httpx, agents, validate backend, page test, lint:i18n,
-  openapi-check/breaking pass. Live agent-mode probe pending after merge.
+  openapi-check/breaking pass; harness unit tests; live agent-mode probe on a185b377b plus the
+  retained-fixture diagnostic run. Remaining acceptance: one fresh full probe on the merged
+  revision with both recovery scenarios passed.
