@@ -56,3 +56,10 @@
   cleanup_recovery_task too. Regressions assert cleanup on failed outcomes, none on success.
 - Open question: WHY the restarted agent process stops claiming is still not visible in fixture
   evidence (needs agent-process logs on the next live run).
+
+## Correction 14 closure of the run-3 open question (PR #388)
+
+- Answered from the retained fixture without agent logs: the probe task converged (lease expired,
+  recovery_required, re-armed to pending) yet the agent never claimed again and left an interrupted
+  journal on disk. Its receipt replay was answered 401 by the live-lease handle check, which the agent
+  treats as identity failure. See correction 14 in the trace.

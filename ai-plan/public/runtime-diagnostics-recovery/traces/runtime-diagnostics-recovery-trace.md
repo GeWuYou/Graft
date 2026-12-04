@@ -1,54 +1,28 @@
 # Runtime Diagnostics Recovery Trace
 
-## 2026-11-20 Delivered Diagnostics History (PR #376, merged 9abe8cc1c)
+## 2026-11-20 Diagnostics Projection (PR #376, merged 9abe8cc1c)
 
-- Additive-only contract locked (claim admission via new schema, frozen diagnostic_code enum); delivered
-  settlement diagnostics, agent claim admission telemetry, provider redaction, readiness projection, web
-  presentation; corrections 1-3 fixed admission timing, summary provenance, latest-snapshot eligibility.
+- Additive-only contract (claim admission schema, frozen diagnostic_code enum); settlement diagnostics,
+  agent claim admission telemetry, provider redaction, readiness projection, web presentation.
 
-## 2026-11-21 Bounded Auto-Recovery Round (worker track1-recovery, PR 2)
+## 2026-11-21 Bounded Auto-Recovery (PR #380; corrections 1-12 across #382/#383/#387)
 
-- Branch feature/bounded-execution-recovery from main 9abe8cc1c; scope: server/modules/task +
-  scripts/validate_docker_isolated.py + its unit tests + this topic; no openapi edits.
-- Store: candidates cover lease-expired unknown retry_if_idempotent external stages plus unclaimable
-  pending stages at attempt==max; ResumeInterruptedRecovery atomically resumes the needs_attention task
-  with all matching unknown stages; ConvergeRecoveryBudgetExhausted converges stage+task to
-  needs_attention with budget-exhaustion diagnostics; reconcileInterruptedRecovery runs on the 30s
-  convergence ticker.
-- Decisions: auto path resumes only the runtime-recorded interruption signature
-  (failure_code=external_execution_lease_expired); manual_reconcile and explicit needs_attention
-  verdicts are never auto-replayed. Consumer retry_if_idempotent adoption is deferred to the owners.
-- Harness: compose-material-stage-code joins LOCAL_REQUIRED_SCENARIOS; three agent recovery scenarios
-  join a new AGENT_REQUIRED_SCENARIOS with a documented store stand-in
-  (RECOVERY_POLICY_STAND_IN_NOTE) to exercise the runtime policy path only.
-- Primary-checkout follow-up: run validate_docker_isolated.py init/up/probe with --execution-mode agent
-  per tests/conformance/docker-runtime-agent/README.md.
+- Lease-expired retry_if_idempotent stages and unclaimable pending stages auto-resume within budget;
+  budget exhaustion converges with stable diagnostics; manual_reconcile stays manual.
+- Correction 12: execution admission no longer latches on one ownership ping failure; five consecutive
+  failures degrade with execution_admission_degraded and self-heal; only a genuine ownership conflict
+  latches lost. Corrections 1-12: archive/corrections-history.md.
 
-## 2026-11-21 Correction History (PR #380 / #382 / #383)
+## 2026-12-05 Corrections 13-14 (PR #388)
 
-- Corrections 1-11: material stage attribution owner shapes; capability-binding claim rejection
-  injection; agent expired-journal settlement; ErrRecoveryBlocked whole-task gating; bounded progress
-  past blocked tasks; cancel re-check; exact compose label exclusion; preflight before login; agent
-  bounce and cleanup on failure. Full detail in archive/corrections-history.md.
-- Correction 12 (platform defect, live-converged) is recorded below; corrections 4-11 drove it.
-
-## 2026-11-21 Correction 12 (PR #387, platform defect, live-converged)
-
-- Root cause of every 503 cascade: the execution-admission monitor latched permanently on ONE failed
-  ownership-connection ping (1s monitor), refusing claims/submissions with execution_ownership_lost
-  until backend restart. The monitor now keeps a bounded state machine: single ping failures stay
-  ready; 5 consecutive failures degrade with the additive internal code execution_admission_degraded
-  (refuses new claims/submissions, in-flight work continues); degraded attempts bounded re-acquisition
-  (unlock old session, fresh advisory lock); recovery or successful re-acquisition restores ready
-  without restart; only a failed re-acquisition (another runtime owns execution) latches lost with the
-  existing semantics. Claim requests are explicitly gated by the admission state.
-- Contract closure (lead-approved additive): execution_admission_degraded joined the frozen
-  RuntimeTargetExecutionDiagnosticCode enum (runtime-target-execution.yaml + regenerated server/web
-  artifacts); the four affected runtime-target operations carry response-property-enum-value-added
-  approvals in openapi/approved-breaking.json (breaking gate 0 findings).
-- Regressions: ownership state machine (N-1 ready, N degraded, self-heal, conflict latch, bounded
-  backoff) and a runtime test that mid-run transient failures neither refuse admission nor strand the
-  accepted task.
-- Evidence: harness 56 ok; go test modules/task + store ok; both golangci configs 0 issues; validate
-  backend 0; openapi-check 0; openapi-breaking 0 (4 approved additive entries); diff --check clean.
-  Live rerun pending (recovery scenarios should pass with self-healing).
+- 13 (review): the monitor keeps retrying after a failed re-acquisition under a per-attempt deadline;
+  re-acquisition is deferred while local stages are in flight, with the in-flight predicate evaluated
+  outside the ownership lock (the opposite lock order against ExecutionAdmission could deadlock the
+  runtime); claim admission refusals answer 503 with the canonical code; degraded locale added.
+- 14 (live defect, closes the run-3 open question): the receipt route required a live lease and
+  answered 401 for an expired one. The agent reads 401 as identity failure, keeps its interrupted
+  journal and never claims again after any outage longer than the lease TTL. Receipts for closed
+  leases now settle under the fence token (running/unknown stages, idempotent replay) or answer
+  409/404 instead of 401.
+- Evidence: go test modules/task -race, httpx, agents, validate backend, page test, lint:i18n,
+  openapi-check/breaking pass. Live agent-mode probe pending after merge.
