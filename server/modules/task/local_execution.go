@@ -233,6 +233,13 @@ func (r *Runtime) acquireExecutionOwnership(ctx context.Context) error {
 	}
 	r.ownershipRelease = ownership.Close
 	r.ownership = ownership
+	// 在飞谓词：退化期间监视循环推迟所有权重取，直到本地 worker 阶段全部结束
+	// （避免释放独占锁后他方运行时对在飞阶段执行恢复）。
+	ownership.SetInFlightPredicate(func() bool {
+		r.mu.RLock()
+		defer r.mu.RUnlock()
+		return len(r.running) > 0
+	})
 	return nil
 }
 

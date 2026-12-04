@@ -18,14 +18,21 @@ import (
 
 const (
 	executionOwnershipKey = "graft-task-runtime-owner/v1"
-	// executionOwnershipPingInterval 是所有权监视连接的探测周期。
-	executionOwnershipPingInterval = time.Second
-	// ExecutionOwnershipDegradedAfter 是进入退化的连续探测失败次数；一次瞬时失败不锁定准入。
-	// 导出供运行时回归按同一阈值驱动监视状态机。
-	ExecutionOwnershipDegradedAfter = 5
 	// executionOwnershipReacquireGap 是退化状态下两次所有权重取尝试之间的探测失败间隔。
 	executionOwnershipReacquireGap = 10
 )
+
+var (
+	// executionOwnershipPingInterval 是所有权监视连接的探测周期；变量以便回归缩短周期。
+	executionOwnershipPingInterval = time.Second
+	// executionOwnershipReacquireTimeout 是单次所有权重取尝试的独立截止时间：
+	// 连接池获取或锁查询的停滞不得阻塞监视循环；变量以便回归缩短截止。
+	executionOwnershipReacquireTimeout = 5 * time.Second
+)
+
+// ExecutionOwnershipDegradedAfter 是进入退化的连续探测失败次数；一次瞬时失败不锁定准入。
+// 导出供运行时回归按同一阈值驱动监视状态机。
+const ExecutionOwnershipDegradedAfter = 5
 
 // ExecutionOwnershipState 是执行所有权监视的稳定状态：ready、degraded（连接瞬时退化，自动恢复）
 // 与 lost（另一个运行时持有执行权，需要人工重启本运行时）。
@@ -54,6 +61,25 @@ type ExecutionOwnership struct {
 	mu       sync.Mutex
 	state    ExecutionOwnershipState
 	failures int
+	inFlight func() bool
+}
+
+// SetInFlightPredicate 由运行时装配：报告是否存在正在执行的本地 worker 阶段。
+// 退化期间存在在飞执行时，监视循环推迟所有权重取（不释放独占锁），直到在飞执行结束。
+func (o *ExecutionOwnership) SetInFlightPredicate(predicate func() bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.inFlight = predicate
+}
+
+// HasInFlightExecutions 报告装配方是否存在正在执行的阶段；未装配时视为没有。
+// 谓词在所有权锁之外调用：谓词读取运行时状态，而准入路径（ExecutionAdmission）以相反顺序
+// 先持运行时读锁再取所有权锁；持锁调用会在这两把锁之间形成循环等待。
+func (o *ExecutionOwnership) HasInFlightExecutions() bool {
+	o.mu.Lock()
+	predicate := o.inFlight
+	o.mu.Unlock()
+	return predicate != nil && predicate()
 }
 
 // Admission 返回当前所有权状态对应的执行准入结果与诊断码。
@@ -235,27 +261,33 @@ func (r *SQLRepository) monitorExecutionOwnership(ctx context.Context, ownership
 			if !ownership.ShouldReacquire() {
 				continue
 			}
+			if ownership.HasInFlightExecutions() {
+				// 在飞执行未结束：保持退化并保留独占锁，不在此时释放或重取
+				// （避免他方运行时取得执行权并对在飞阶段执行恢复）。
+				continue
+			}
 			if r.reacquireExecutionOwnership(ctx, ownership) {
 				continue
 			}
-			return
+			// 数据库仍不可达：保持退化，下一探测周期继续有界重试（不得退出监视循环）。
 		}
 	}
 }
 
 // reacquireExecutionOwnership 在退化期间重取执行所有权：先尽力解锁并关闭失效连接，
-// 再从连接池取新连接尝试咨询锁。返回 true 表示所有权已恢复或已确认永久失去（监视循环应退出），
+// 再从连接池取新连接尝试咨询锁。每次尝试独立 5 秒截止，避免连接池或锁查询的停滞
+// 阻塞监视循环。返回 true 表示所有权已恢复或已确认永久失去（监视循环应退出），
 // 返回 false 表示数据库仍不可达，保持退化等待下一轮。
 func (r *SQLRepository) reacquireExecutionOwnership(ctx context.Context, ownership *ExecutionOwnership) bool {
-	unlockCtx, cancel := context.WithTimeout(ctx, executionOwnershipPingInterval)
+	attemptCtx, cancel := context.WithTimeout(ctx, executionOwnershipReacquireTimeout)
 	defer cancel()
-	_ = ownership.releaseConnection(unlockCtx)
-	connection, err := r.db.Conn(ctx)
+	_ = ownership.releaseConnection(attemptCtx)
+	connection, err := r.db.Conn(attemptCtx)
 	if err != nil {
 		return false
 	}
 	var acquired bool
-	if err := connection.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1, 0))", executionOwnershipKey).Scan(&acquired); err != nil {
+	if err := connection.QueryRowContext(attemptCtx, "SELECT pg_try_advisory_lock(hashtextextended($1, 0))", executionOwnershipKey).Scan(&acquired); err != nil {
 		_ = connection.Close()
 		return false
 	}

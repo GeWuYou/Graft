@@ -85,6 +85,24 @@ func TestExecutionAdmissionToleratesTransientOwnershipPingFailures(t *testing.T)
 	assertAdmissionProjection(t, runtime.ExecutionAdmission(), false, "execution_ownership_lost")
 }
 
+// 运行时把在飞阶段接入所有权监视：退化期间存在在飞执行时，监视循环推迟重取并保留独占锁，
+// 不让另一运行时趁锁空出时对在飞阶段执行恢复。
+func TestRuntimeOwnershipTracksInFlightStages(t *testing.T) {
+	runtime, _, _ := newAdmissionRuntimeForTest(t)
+	if err := runtime.acquireExecutionOwnership(context.Background()); err != nil {
+		t.Fatalf("acquire execution ownership: %v", err)
+	}
+	ownership := runtime.ownership
+	if ownership.HasInFlightExecutions() {
+		t.Fatal("ownership reported in-flight work with no running stage")
+	}
+	runtime.addRunning(1, runningStage{})
+	defer runtime.removeRunning(1)
+	if !ownership.HasInFlightExecutions() {
+		t.Fatal("ownership did not observe the running stage")
+	}
+}
+
 // mustClaimError 驱动一次代理领取并返回其错误；退化与失去所有权都应在此处被拒绝。
 func mustClaimError(t *testing.T, runtime *Runtime) error {
 	t.Helper()

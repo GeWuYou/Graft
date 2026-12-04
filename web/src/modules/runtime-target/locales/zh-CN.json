@@ -125,6 +125,7 @@
       "agent_unavailable": "Agent 尚未就绪，请检查交付、证书和连接状态。",
       "execution_mode_mismatch": "运行目标与执行模式不匹配，请检查部署模式配置。",
       "execution_runtime_stopped": "执行服务尚未运行，启动完成后重试。",
+      "execution_admission_degraded": "执行连接出现瞬时退化，正在自动恢复，请稍后重试。",
       "execution_ownership_lost": "执行归属已变更，请检查运行实例和模式配置后重试。"
     },
     "executionCapabilities": {

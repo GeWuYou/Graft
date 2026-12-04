@@ -15,6 +15,7 @@ import (
 	"graft/server/internal/apperror"
 	"graft/server/internal/contract/errorcode"
 	messagecontract "graft/server/internal/contract/message"
+	"graft/server/internal/logger/logsafe"
 	"graft/server/internal/moduleapi"
 )
 
@@ -103,6 +104,11 @@ func agentExecutionClaimHandler(gateway moduleapi.RuntimeAgentExecutionGateway, 
 		})
 		if errors.Is(err, errAgentExecutionIdentityRejected) {
 			abortAgentLedgerIdentity(ctx, logger)
+			return
+		}
+		if errors.Is(err, moduleapi.ErrTaskExecutionUnavailable) {
+			// 执行准入的预期拒绝（所有权退化或失去）：503 让代理稍后重新领取，退化自愈后无需重启。
+			abortAgentExecutionUnavailable(ctx, logger, err)
 			return
 		}
 		if errors.Is(err, moduleapi.ErrExternalExecutionNotFound) {
@@ -326,6 +332,14 @@ func agentExecutionReceiptHandler(gateway moduleapi.RuntimeAgentExecutionGateway
 
 func abortAgentExecutionFailure(ctx *gin.Context, logger *zap.Logger) {
 	AbortAppError(ctx, nil, logger, apperror.New(apperror.Descriptor{Kind: apperror.KindInternal, Code: errorcode.CommonInternalError, MessageKey: messagecontract.CommonInternalError}))
+}
+
+// abortAgentExecutionUnavailable 写入执行准入的预期拒绝：HTTP 503 让代理稍后重新领取。
+// 代理不解析错误响应体，具体诊断码只进入服务端日志。
+func abortAgentExecutionUnavailable(ctx *gin.Context, logger *zap.Logger, cause error) {
+	logsafe.Warn(logger, "agent execution claim refused by execution admission", zap.Error(cause))
+	WriteLocalizedError(ctx, nil, http.StatusServiceUnavailable, messagecontract.CommonTaskExecutionUnavailable.String(), nil)
+	ctx.Abort()
 }
 
 func decodeAgentExecutionJSON(ctx *gin.Context, destination any) error {

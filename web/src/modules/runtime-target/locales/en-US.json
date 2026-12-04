@@ -125,6 +125,7 @@
       "agent_unavailable": "The Agent is not ready. Check its delivery, certificates and connection.",
       "execution_mode_mismatch": "The runtime target does not match the execution mode. Check the deployment configuration.",
       "execution_runtime_stopped": "The execution service is not running. Retry after startup completes.",
+      "execution_admission_degraded": "The execution connection is temporarily degraded and is recovering automatically. Retry shortly.",
       "execution_ownership_lost": "Execution ownership has changed. Check the running instance and deployment mode before retrying."
     },
     "executionCapabilities": {
