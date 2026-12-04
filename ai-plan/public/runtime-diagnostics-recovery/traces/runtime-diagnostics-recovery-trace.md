@@ -22,7 +22,8 @@
 - 14 (live defect, closes the run-3 open question): the receipt route required a live lease and
   answered 401 for an expired one. The agent reads 401 as identity failure, keeps its interrupted
   journal and never claims again after any outage longer than the lease TTL. Receipts for closed
-  leases now settle under the fence token (running/unknown stages, idempotent replay) or answer
-  409/404 instead of 401.
+  leases now pass the same ownership and capability checks as live leases through a
+  liveness-independent lease read, then settle under the fence token (running/unknown stages,
+  idempotent replay) or answer 409/404 instead of 401.
 - Evidence: go test modules/task -race, httpx, agents, validate backend, page test, lint:i18n,
   openapi-check/breaking pass. Live agent-mode probe pending after merge.

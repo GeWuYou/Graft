@@ -133,9 +133,23 @@ func (r *Runtime) RenewExternalExecution(ctx context.Context, handle moduleapi.E
 	return externalExecutionLeaseView(updated, stage.input, stage.expectation.CapabilityVersion, handle.FenceToken, cancelRequested), nil
 }
 
-// InspectExternalExecution 验证当前 fence 并返回冻结的执行绑定，不续租也不改变 Task 状态。
-// 租约已不存活时连同 ErrExternalExecutionLeaseClosed 返回，让调用方区分“租约已关闭”与身份失效。
+// InspectExternalExecution 验证当前 fence 并返回冻结的执行绑定，不续租也不改变 Task 状态；租约必须仍然存活。
 func (r *Runtime) InspectExternalExecution(ctx context.Context, handle moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
+	lease, err := r.ReadExternalExecutionLease(ctx, handle)
+	if err != nil {
+		return moduleapi.ExternalExecutionLease{}, err
+	}
+	now := time.Now().UTC()
+	if lease.State != moduleapi.ExternalExecutionLeaseStateClaimed || !lease.LeaseExpiresAt.After(now) || !lease.AbsoluteDeadlineAt.After(now) {
+		return moduleapi.ExternalExecutionLease{}, taskstore.ErrStateConflict
+	}
+	return lease, nil
+}
+
+// ReadExternalExecutionLease 返回 fence 匹配租约的只读执行绑定，不续租也不改变 Task 状态。
+// 与 InspectExternalExecution 不同，它不要求租约仍然存活：迟到回执的路由用它对已关闭的租约
+// 完成与存活租约相同的归属与 capability 校验，租约状态再由结算事务裁决。
+func (r *Runtime) ReadExternalExecutionLease(ctx context.Context, handle moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
 	if r == nil || r.repository == nil || !validExternalExecutionHandle(handle) {
 		return moduleapi.ExternalExecutionLease{}, taskstore.ErrInvalidInput
 	}
@@ -143,9 +157,7 @@ func (r *Runtime) InspectExternalExecution(ctx context.Context, handle moduleapi
 	if err != nil {
 		return moduleapi.ExternalExecutionLease{}, externalExecutionRefusalError(err)
 	}
-	now := time.Now().UTC()
-	if lease.FenceTokenHash != hashSubmissionSecret(handle.FenceToken) || lease.State != moduleapi.ExternalExecutionLeaseStateClaimed ||
-		!lease.LeaseExpiresAt.After(now) || !lease.AbsoluteDeadlineAt.After(now) {
+	if lease.FenceTokenHash != hashSubmissionSecret(handle.FenceToken) {
 		return moduleapi.ExternalExecutionLease{}, fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionLeaseClosed, taskstore.ErrStateConflict)
 	}
 	stage, err := r.externalExecutionStage(ctx, lease.TaskID, lease.StageID)

@@ -549,6 +549,8 @@ type ExternalReceiptSettlement struct {
 type RuntimeAgentExecutionGateway interface {
 	ClaimExternalExecution(context.Context, ExternalExecutionClaimRequest) (ExternalExecutionLease, error)
 	InspectExternalExecution(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionLease, error)
+	// ReadExternalExecutionLease 返回 fence 匹配租约的只读绑定，不要求租约仍然存活。
+	ReadExternalExecutionLease(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionLease, error)
 	RenewExternalExecution(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionLease, error)
 	ResolveExternalExecutionMaterial(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionMaterial, error)
 	RecordExternalExecutionResult(context.Context, ExternalExecutionResult) error

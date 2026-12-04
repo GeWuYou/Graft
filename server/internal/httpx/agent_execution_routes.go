@@ -329,26 +329,28 @@ func agentExecutionReceiptHandler(gateway moduleapi.RuntimeAgentExecutionGateway
 	}
 }
 
-// agentExecutionReceiptAllowed 校验回执归属：存活租约必须属于当前身份且 capability 仍被允许；已关闭的租约
-// （过期、已结算或 fence 不匹配）没有存活视图，迟到回执是恢复路径的一部分，交由结算事务按 fence 令牌
-// 与租约状态裁决。回执路由不得把“租约已关闭”当作身份失效回应：代理收到 401/403 会清空内存态并永久
-// 停止领取。返回 false 表示响应已写入。
+// agentExecutionReceiptAllowed 校验回执归属，且不依赖租约是否存活：过期或已结算的租约仍要通过与存活
+// 租约相同的归属与 capability 校验（被撤权的代理不能凭旧 fence 令牌继续结算），通过后交由结算事务按
+// fence 令牌与租约状态裁决。回执路由不得把“租约已关闭”当作身份失效回应：代理收到 401/403 会清空
+// 内存态并永久停止领取。返回 false 表示响应已写入。
 func agentExecutionReceiptAllowed(ctx *gin.Context, gateway moduleapi.RuntimeAgentExecutionGateway, bindings moduleapi.RuntimeTargetAgentBindingReader, identity AgentMTLSIdentity, handle moduleapi.ExternalExecutionLeaseHandle, logger *zap.Logger) bool {
-	lease, err := gateway.InspectExternalExecution(ctx.Request.Context(), handle)
+	lease, err := gateway.ReadExternalExecutionLease(ctx.Request.Context(), handle)
 	switch {
 	case err == nil:
-		if lease.RuntimeTargetID == identity.TargetID && agentCapabilityAllowed(ctx, bindings, identity, lease.ProviderID, lease.Capability, lease.CapabilityVersion) {
-			return true
+		if lease.RuntimeTargetID != identity.TargetID || !agentCapabilityAllowed(ctx, bindings, identity, lease.ProviderID, lease.Capability, lease.CapabilityVersion) {
+			abortAgentLedgerIdentity(ctx, logger)
+			return false
 		}
-		abortAgentLedgerIdentity(ctx, logger)
 	case errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed):
-		return true
+		// fence 失配：没有可校验的视图，结算事务会按 fence 哈希整体拒绝。
 	case errors.Is(err, moduleapi.ErrExternalExecutionNotFound):
 		abortAgentExecutionNotFound(ctx, logger)
+		return false
 	default:
 		abortAgentExecutionFailure(ctx, logger)
+		return false
 	}
-	return false
+	return true
 }
 
 // abortAgentExecutionSettlement 写入回执结算失败的响应：已被服务器自身收敛取代的回执（阶段不再处于

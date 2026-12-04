@@ -42,6 +42,9 @@ func (g *recordingRuntimeAgentGateway) InspectExternalExecution(context.Context,
 	g.inspects++
 	return g.lease, nil
 }
+func (g *recordingRuntimeAgentGateway) ReadExternalExecutionLease(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
+	return g.lease, nil
+}
 func (g *recordingRuntimeAgentGateway) RenewExternalExecution(_ context.Context, handle moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
 	g.renewed = handle
 	return g.lease, nil
@@ -240,13 +243,13 @@ func TestExecutionRoutesReturnServiceUnavailableWhenAdmissionRefusesClaim(t *tes
 
 type receiptGateway struct {
 	recordingRuntimeAgentGateway
-	inspected  moduleapi.ExternalExecutionLease
-	inspectErr error
-	settleErr  error
+	read      moduleapi.ExternalExecutionLease
+	readErr   error
+	settleErr error
 }
 
-func (g *receiptGateway) InspectExternalExecution(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
-	return g.inspected, g.inspectErr
+func (g *receiptGateway) ReadExternalExecutionLease(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
+	return g.read, g.readErr
 }
 
 func (g *receiptGateway) SettleExternalExecution(_ context.Context, receipt moduleapi.ExternalExecutionReceipt) (moduleapi.ExternalReceiptSettlement, error) {
@@ -259,26 +262,29 @@ func (g *receiptGateway) SettleExternalExecution(_ context.Context, receipt modu
 
 // 回执路由对“租约已关闭”必须给出确定性的非身份拒绝：代理把 401/403 当作身份失效，
 // 会清空内存态并永久停止领取（回归点：代理中断后租约过期，迟到回执被回以 401）。
+// 归属与 capability 校验不因租约过期而放宽：被撤权的代理不能凭旧 fence 令牌继续结算。
 func TestExecutionRoutesAnswerClosedLeaseReceiptsWithoutIdentityFailure(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	closed := fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionLeaseClosed, errors.New("state conflict"))
+	owned := moduleapi.ExternalExecutionLease{RuntimeTargetID: 7, ProviderID: "docker", Capability: "compose_execution", CapabilityVersion: "docker/v1"}
 	for _, test := range []struct {
 		name        string
-		inspected   moduleapi.ExternalExecutionLease
-		inspectErr  error
+		read        moduleapi.ExternalExecutionLease
+		readErr     error
 		settleErr   error
 		wantStatus  int
 		wantSettled bool
 	}{
-		{name: "closed lease settles", inspectErr: closed, wantStatus: http.StatusOK, wantSettled: true},
-		{name: "closed lease superseded by server convergence", inspectErr: closed, settleErr: closed, wantStatus: http.StatusConflict},
-		{name: "unknown lease", inspectErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
-		{name: "unknown lease reported by settlement", inspectErr: closed, settleErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
-		{name: "live lease owned by another target", inspected: moduleapi.ExternalExecutionLease{RuntimeTargetID: 8, ProviderID: "docker", Capability: "compose_execution", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
-		{name: "live lease with a capability no longer allowed", inspected: moduleapi.ExternalExecutionLease{RuntimeTargetID: 7, ProviderID: "docker", Capability: "oci-build", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
+		{name: "closed lease settles", read: owned, wantStatus: http.StatusOK, wantSettled: true},
+		{name: "closed lease superseded by server convergence", read: owned, settleErr: closed, wantStatus: http.StatusConflict},
+		{name: "fence mismatch", readErr: closed, settleErr: closed, wantStatus: http.StatusConflict},
+		{name: "unknown lease", readErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
+		{name: "unknown lease reported by settlement", read: owned, settleErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
+		{name: "lease owned by another target", read: moduleapi.ExternalExecutionLease{RuntimeTargetID: 8, ProviderID: "docker", Capability: "compose_execution", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
+		{name: "lease with a capability no longer allowed", read: moduleapi.ExternalExecutionLease{RuntimeTargetID: 7, ProviderID: "docker", Capability: "oci-build", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			gateway := &receiptGateway{inspected: test.inspected, inspectErr: test.inspectErr, settleErr: test.settleErr}
+			gateway := &receiptGateway{read: test.read, readErr: test.readErr, settleErr: test.settleErr}
 			server := newExecutionAgentTestServer()
 			binding := moduleapi.RuntimeTargetAgentBinding{IdentityID: "identity-7", Generation: 2, CertificateSerial: "serial-7", PublicKeyFingerprint: "fingerprint-7", ExpiresAt: time.Now().Add(time.Hour), TargetID: 7, AgentID: "agent-7", ProviderID: "docker", Capabilities: []string{"compose_execution"}, CapabilityVersion: "docker/v1", Status: moduleapi.RuntimeTargetAgentStatusActive}
 			if err := server.ConfigureExecutionRoutes(gateway, recordingAgentBindingReader{binding: binding}); err != nil {
