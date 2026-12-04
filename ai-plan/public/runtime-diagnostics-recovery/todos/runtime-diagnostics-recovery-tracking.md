@@ -44,9 +44,9 @@ closeout:
 
 ## Current Recovery Point
 
-- PR #376 diagnostics projection is delivered and merged (9abe8cc1c).
-- Bounded auto-recovery round (worker track1-recovery, branch feature/bounded-execution-recovery) is
-  implemented and locally validated; commits prepared in the task worktree, not pushed.
+- PR #376 diagnostics projection and the bounded auto-recovery round (PR #380 with #382/#383/#387) are
+  merged; PR #388 carries corrections 13-14 (self-healing admission follow-ups, closed-lease receipts).
+- Remaining acceptance: the full live agent-mode probe on the merged revision (recovery scenarios).
 
 ## Task Checklist
 

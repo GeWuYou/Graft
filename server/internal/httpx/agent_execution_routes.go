@@ -15,6 +15,7 @@ import (
 	"graft/server/internal/apperror"
 	"graft/server/internal/contract/errorcode"
 	messagecontract "graft/server/internal/contract/message"
+	"graft/server/internal/logger/logsafe"
 	"graft/server/internal/moduleapi"
 )
 
@@ -103,6 +104,11 @@ func agentExecutionClaimHandler(gateway moduleapi.RuntimeAgentExecutionGateway, 
 		})
 		if errors.Is(err, errAgentExecutionIdentityRejected) {
 			abortAgentLedgerIdentity(ctx, logger)
+			return
+		}
+		if errors.Is(err, moduleapi.ErrTaskExecutionUnavailable) {
+			// 执行准入的预期拒绝（所有权退化或失去）：503 让代理稍后重新领取，退化自愈后无需重启。
+			abortAgentExecutionUnavailable(ctx, logger, err)
 			return
 		}
 		if errors.Is(err, moduleapi.ErrExternalExecutionNotFound) {
@@ -311,21 +317,71 @@ func agentExecutionReceiptHandler(gateway moduleapi.RuntimeAgentExecutionGateway
 		receipt.Handle = moduleapi.ExternalExecutionLeaseHandle{LeaseID: ctx.Param("leaseID"), FenceToken: request.FenceToken}
 		receipt.FailureCode = strings.TrimSpace(request.FailureCode)
 		receipt.IntegritySHA256 = strings.TrimSpace(request.IntegritySHA256)
-		if !agentExecutionHandleAllowed(ctx, gateway, bindings, identity, receipt.Handle) {
-			abortAgentLedgerIdentity(ctx, logger)
+		if !agentExecutionReceiptAllowed(ctx, gateway, bindings, identity, receipt.Handle, logger) {
 			return
 		}
 		settlement, err := gateway.SettleExternalExecution(ctx.Request.Context(), receipt)
 		if err != nil {
-			abortAgentExecutionFailure(ctx, logger)
+			abortAgentExecutionSettlement(ctx, logger, err)
 			return
 		}
 		ctx.JSON(http.StatusOK, settlement)
 	}
 }
 
+// agentExecutionReceiptAllowed 校验回执归属，且不依赖租约是否存活：过期或已结算的租约仍要通过与存活
+// 租约相同的归属与 capability 校验（被撤权的代理不能凭旧 fence 令牌继续结算），通过后交由结算事务按
+// fence 令牌与租约状态裁决。回执路由不得把“租约已关闭”当作身份失效回应：代理收到 401/403 会清空
+// 内存态并永久停止领取。返回 false 表示响应已写入。
+func agentExecutionReceiptAllowed(ctx *gin.Context, gateway moduleapi.RuntimeAgentExecutionGateway, bindings moduleapi.RuntimeTargetAgentBindingReader, identity AgentMTLSIdentity, handle moduleapi.ExternalExecutionLeaseHandle, logger *zap.Logger) bool {
+	lease, err := gateway.ReadExternalExecutionLease(ctx.Request.Context(), handle)
+	switch {
+	case err == nil:
+		if lease.RuntimeTargetID != identity.TargetID || !agentCapabilityAllowed(ctx, bindings, identity, lease.ProviderID, lease.Capability, lease.CapabilityVersion) {
+			abortAgentLedgerIdentity(ctx, logger)
+			return false
+		}
+	case errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed):
+		// fence 失配：没有可校验的视图，结算事务会按 fence 哈希整体拒绝。
+	case errors.Is(err, moduleapi.ErrExternalExecutionNotFound):
+		abortAgentExecutionNotFound(ctx, logger)
+		return false
+	default:
+		abortAgentExecutionFailure(ctx, logger)
+		return false
+	}
+	return true
+}
+
+// abortAgentExecutionSettlement 写入回执结算失败的响应：已被服务器自身收敛取代的回执（阶段不再处于
+// running/unknown，或 fence 失配）得到 409，服务器已不存在的租约得到 404。二者都不是身份失效，
+// 代理据此丢弃过时的执行日志并恢复领取；其余错误保持 500。
+func abortAgentExecutionSettlement(ctx *gin.Context, logger *zap.Logger, cause error) {
+	switch {
+	case errors.Is(cause, moduleapi.ErrExternalExecutionLeaseClosed):
+		logsafe.Warn(logger, "agent execution receipt superseded by server convergence", zap.String("request_id", EnsureRequestID(ctx)))
+		AbortAppError(ctx, nil, logger, apperror.New(apperror.Descriptor{Kind: apperror.KindConflict, Code: errorcode.CommonInternalError, MessageKey: messagecontract.CommonInternalError}))
+	case errors.Is(cause, moduleapi.ErrExternalExecutionNotFound):
+		abortAgentExecutionNotFound(ctx, logger)
+	default:
+		abortAgentExecutionFailure(ctx, logger)
+	}
+}
+
+func abortAgentExecutionNotFound(ctx *gin.Context, logger *zap.Logger) {
+	AbortAppError(ctx, nil, logger, apperror.New(apperror.Descriptor{Kind: apperror.KindNotFound, Code: errorcode.CommonNotFound, MessageKey: messagecontract.CommonNotFound}))
+}
+
 func abortAgentExecutionFailure(ctx *gin.Context, logger *zap.Logger) {
 	AbortAppError(ctx, nil, logger, apperror.New(apperror.Descriptor{Kind: apperror.KindInternal, Code: errorcode.CommonInternalError, MessageKey: messagecontract.CommonInternalError}))
+}
+
+// abortAgentExecutionUnavailable 写入执行准入的预期拒绝：HTTP 503 让代理稍后重新领取。
+// 代理不解析错误响应体，具体诊断码只进入服务端日志。
+func abortAgentExecutionUnavailable(ctx *gin.Context, logger *zap.Logger, cause error) {
+	logsafe.Warn(logger, "agent execution claim refused by execution admission", zap.Error(cause))
+	WriteLocalizedError(ctx, nil, http.StatusServiceUnavailable, messagecontract.CommonTaskExecutionUnavailable.String(), nil)
+	ctx.Abort()
 }
 
 func decodeAgentExecutionJSON(ctx *gin.Context, destination any) error {

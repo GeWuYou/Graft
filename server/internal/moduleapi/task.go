@@ -21,8 +21,12 @@ var (
 	ErrTaskOwnerBusy = errors.New("task owner already has an active task")
 	// ErrCoordinatedTaskUnsupported 表示当前 Task Runtime 尚未启用分布式 leg 执行器。
 	ErrCoordinatedTaskUnsupported = errors.New("coordinated task execution is not enabled")
-	// ErrExternalExecutionNotFound 表示当前认证后的目标与能力没有可领取的外部 Stage。
+	// ErrExternalExecutionNotFound 表示当前认证后的目标与能力没有可领取的外部 Stage，
+	// 或回执所指的租约已被服务器移除。
 	ErrExternalExecutionNotFound = errors.New("external execution lease not found")
+	// ErrExternalExecutionLeaseClosed 表示租约已不存活（过期、已结算或 fence 不匹配），或其阶段已被
+	// 服务器自身的收敛取代。它不是身份失效：迟到回执据此得到确定性的拒绝，代理丢弃过时日志后恢复领取。
+	ErrExternalExecutionLeaseClosed = errors.New("external execution lease is closed")
 )
 
 const (
@@ -545,6 +549,8 @@ type ExternalReceiptSettlement struct {
 type RuntimeAgentExecutionGateway interface {
 	ClaimExternalExecution(context.Context, ExternalExecutionClaimRequest) (ExternalExecutionLease, error)
 	InspectExternalExecution(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionLease, error)
+	// ReadExternalExecutionLease 返回 fence 匹配租约的只读绑定，不要求租约仍然存活。
+	ReadExternalExecutionLease(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionLease, error)
 	RenewExternalExecution(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionLease, error)
 	ResolveExternalExecutionMaterial(context.Context, ExternalExecutionLeaseHandle) (ExternalExecutionMaterial, error)
 	RecordExternalExecutionResult(context.Context, ExternalExecutionResult) error

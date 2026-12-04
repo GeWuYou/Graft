@@ -232,7 +232,14 @@ func (r *Runtime) acquireExecutionOwnership(ctx context.Context) error {
 		return err
 	}
 	r.ownershipRelease = ownership.Close
-	r.ownershipLost = ownership.Lost
+	r.ownership = ownership
+	// 在飞谓词：退化期间监视循环推迟所有权重取，直到本地 worker 阶段全部结束
+	// （避免释放独占锁后他方运行时对在飞阶段执行恢复）。
+	ownership.SetInFlightPredicate(func() bool {
+		r.mu.RLock()
+		defer r.mu.RUnlock()
+		return len(r.running) > 0
+	})
 	return nil
 }
 
@@ -246,6 +253,7 @@ func (r *Runtime) releaseExecutionOwnership() error {
 }
 
 // ExecutionAdmission 返回 Task worker 的真实所有权状态，供 Runtime Target 投影执行就绪。
+// 所有权连接退化（瞬时探测失败）与永久失去都拒绝新的执行请求；退化在探测恢复后自动回到就绪。
 func (r *Runtime) ExecutionAdmission() moduleapi.TaskExecutionAdmission {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -254,12 +262,10 @@ func (r *Runtime) ExecutionAdmission() moduleapi.TaskExecutionAdmission {
 		return result
 	}
 	result.Mode = r.localExecution.mode
-	if r.ownershipLost != nil {
-		select {
-		case <-r.ownershipLost:
-			result.DiagnosticCode = "execution_ownership_lost"
+	if r.ownership != nil {
+		if ready, diagnostic := r.ownership.Admission(); !ready {
+			result.DiagnosticCode = diagnostic
 			return result
-		default:
 		}
 	}
 	result.Ready = r.executionAdmissionReady

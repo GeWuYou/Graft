@@ -2,6 +2,8 @@ package httpx
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +12,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"graft/server/internal/contract/errorcode"
+	messagecontract "graft/server/internal/contract/message"
 	"graft/server/internal/moduleapi"
 )
 
@@ -36,6 +40,9 @@ func (g *recordingRuntimeAgentGateway) ClaimExternalExecution(_ context.Context,
 }
 func (g *recordingRuntimeAgentGateway) InspectExternalExecution(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
 	g.inspects++
+	return g.lease, nil
+}
+func (g *recordingRuntimeAgentGateway) ReadExternalExecutionLease(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
 	return g.lease, nil
 }
 func (g *recordingRuntimeAgentGateway) RenewExternalExecution(_ context.Context, handle moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
@@ -202,6 +209,95 @@ func TestLongPollAgentExecutionRetriesUntilWorkArrives(t *testing.T) {
 	}
 	if lease.ID != "lease-delayed" || gateway.claims != 3 {
 		t.Fatalf("lease=%#v claims=%d", lease, gateway.claims)
+	}
+}
+
+type admissionRefusingGateway struct {
+	recordingRuntimeAgentGateway
+	err error
+}
+
+func (g *admissionRefusingGateway) ClaimExternalExecution(context.Context, moduleapi.ExternalExecutionClaimRequest) (moduleapi.ExternalExecutionLease, error) {
+	return moduleapi.ExternalExecutionLease{}, g.err
+}
+
+func TestExecutionRoutesReturnServiceUnavailableWhenAdmissionRefusesClaim(t *testing.T) {
+	// 执行准入的拒绝（所有权退化或失去）是预期的暂时拒绝：以 503 和专用业务码返回，
+	// 不得落到 500 / common.internal_error（回归点：泛化的内部错误把可恢复的拒绝伪装成故障）。
+	gin.SetMode(gin.TestMode)
+	gateway := &admissionRefusingGateway{err: fmt.Errorf("%w: %s", moduleapi.ErrTaskExecutionUnavailable, "execution_admission_degraded")}
+	server := newExecutionAgentTestServer()
+	binding := moduleapi.RuntimeTargetAgentBinding{IdentityID: "identity-7", Generation: 2, CertificateSerial: "serial-7", PublicKeyFingerprint: "fingerprint-7", ExpiresAt: time.Now().Add(time.Hour), TargetID: 7, AgentID: "agent-7", ProviderID: "docker", Capabilities: []string{"compose_execution"}, CapabilityVersion: "docker/v1", Status: moduleapi.RuntimeTargetAgentStatusActive}
+	if err := server.ConfigureExecutionRoutes(gateway, recordingAgentBindingReader{binding: binding}); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, agentExecutionClaimPath, strings.NewReader(`{"provider_id":"docker","capability":"compose_execution","capability_version":"docker/v1"}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	server.engine.ServeHTTP(recorder, request)
+	wantCode := `"code":"` + errorcode.FromMessageKey(messagecontract.CommonTaskExecutionUnavailable).String() + `"`
+	if recorder.Code != http.StatusServiceUnavailable || !strings.Contains(recorder.Body.String(), wantCode) {
+		t.Fatalf("admission refusal status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+type receiptGateway struct {
+	recordingRuntimeAgentGateway
+	read      moduleapi.ExternalExecutionLease
+	readErr   error
+	settleErr error
+}
+
+func (g *receiptGateway) ReadExternalExecutionLease(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
+	return g.read, g.readErr
+}
+
+func (g *receiptGateway) SettleExternalExecution(_ context.Context, receipt moduleapi.ExternalExecutionReceipt) (moduleapi.ExternalReceiptSettlement, error) {
+	if g.settleErr != nil {
+		return moduleapi.ExternalReceiptSettlement{}, g.settleErr
+	}
+	g.receipt = receipt
+	return moduleapi.ExternalReceiptSettlement{TaskID: 11, StageID: 12, Status: moduleapi.TaskStatusSuccess}, nil
+}
+
+// 回执路由对“租约已关闭”必须给出确定性的非身份拒绝：代理把 401/403 当作身份失效，
+// 会清空内存态并永久停止领取（回归点：代理中断后租约过期，迟到回执被回以 401）。
+// 归属与 capability 校验不因租约过期而放宽：被撤权的代理不能凭旧 fence 令牌继续结算。
+func TestExecutionRoutesAnswerClosedLeaseReceiptsWithoutIdentityFailure(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	closed := fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionLeaseClosed, errors.New("state conflict"))
+	owned := moduleapi.ExternalExecutionLease{RuntimeTargetID: 7, ProviderID: "docker", Capability: "compose_execution", CapabilityVersion: "docker/v1"}
+	for _, test := range []struct {
+		name        string
+		read        moduleapi.ExternalExecutionLease
+		readErr     error
+		settleErr   error
+		wantStatus  int
+		wantSettled bool
+	}{
+		{name: "closed lease settles", read: owned, wantStatus: http.StatusOK, wantSettled: true},
+		{name: "closed lease superseded by server convergence", read: owned, settleErr: closed, wantStatus: http.StatusConflict},
+		{name: "fence mismatch", readErr: closed, settleErr: closed, wantStatus: http.StatusConflict},
+		{name: "unknown lease", readErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
+		{name: "unknown lease reported by settlement", read: owned, settleErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
+		{name: "lease owned by another target", read: moduleapi.ExternalExecutionLease{RuntimeTargetID: 8, ProviderID: "docker", Capability: "compose_execution", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
+		{name: "lease with a capability no longer allowed", read: moduleapi.ExternalExecutionLease{RuntimeTargetID: 7, ProviderID: "docker", Capability: "oci-build", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			gateway := &receiptGateway{read: test.read, readErr: test.readErr, settleErr: test.settleErr}
+			server := newExecutionAgentTestServer()
+			binding := moduleapi.RuntimeTargetAgentBinding{IdentityID: "identity-7", Generation: 2, CertificateSerial: "serial-7", PublicKeyFingerprint: "fingerprint-7", ExpiresAt: time.Now().Add(time.Hour), TargetID: 7, AgentID: "agent-7", ProviderID: "docker", Capabilities: []string{"compose_execution"}, CapabilityVersion: "docker/v1", Status: moduleapi.RuntimeTargetAgentStatusActive}
+			if err := server.ConfigureExecutionRoutes(gateway, recordingAgentBindingReader{binding: binding}); err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/agent/v1/execution-leases/lease-1/receipts", strings.NewReader(`{"fence_token":"fence-1","outcome":"success","integrity_sha256":"`+strings.Repeat("a", 64)+`"}`))
+			request.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			server.engine.ServeHTTP(recorder, request)
+			if settled := gateway.receipt.Handle.LeaseID == "lease-1"; recorder.Code != test.wantStatus || settled != test.wantSettled {
+				t.Fatalf("receipt status=%d want=%d settled=%v body=%s", recorder.Code, test.wantStatus, settled, recorder.Body.String())
+			}
+		})
 	}
 }
 

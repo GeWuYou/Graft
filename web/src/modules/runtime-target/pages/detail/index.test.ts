@@ -158,6 +158,7 @@ describe('RuntimeTargetDetailPage', () => {
     'agent_unavailable',
     'execution_mode_mismatch',
     'execution_runtime_stopped',
+    'execution_admission_degraded',
     'execution_ownership_lost',
   ])('renders the server-owned %s execution diagnostic', async (diagnostic) => {
     apiMocks.getRuntimeTarget.mockResolvedValue({

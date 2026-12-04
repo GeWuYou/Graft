@@ -32,9 +32,14 @@ var externalExecutionLogLines = map[string]struct{}{
 var _ moduleapi.RuntimeAgentExecutionGateway = (*Runtime)(nil)
 
 // ClaimExternalExecution 为已认证的 Runtime Target capability 领取一个冻结 Stage attempt。
+// 执行准入退化或失去所有权时拒绝新的领取（已有租约的续租与结算不受影响），
+// 准入在所有权连接恢复后自动回到就绪，代理按既有重试语义重新领取。
 func (r *Runtime) ClaimExternalExecution(ctx context.Context, request moduleapi.ExternalExecutionClaimRequest) (moduleapi.ExternalExecutionLease, error) {
 	if r == nil || r.repository == nil || !validExternalExecutionClaimRequest(request) {
 		return moduleapi.ExternalExecutionLease{}, taskstore.ErrInvalidInput
+	}
+	if err := r.requireExecutionAdmission(); err != nil {
+		return moduleapi.ExternalExecutionLease{}, err
 	}
 	for offset := 0; ; offset += externalExecutionCandidateLimit {
 		candidates, err := r.repository.ListExternalExecutionCandidates(ctx, externalExecutionCandidateLimit, offset)
@@ -128,19 +133,32 @@ func (r *Runtime) RenewExternalExecution(ctx context.Context, handle moduleapi.E
 	return externalExecutionLeaseView(updated, stage.input, stage.expectation.CapabilityVersion, handle.FenceToken, cancelRequested), nil
 }
 
-// InspectExternalExecution 验证当前 fence 并返回冻结的执行绑定，不续租也不改变 Task 状态。
+// InspectExternalExecution 验证当前 fence 并返回冻结的执行绑定，不续租也不改变 Task 状态；租约必须仍然存活。
 func (r *Runtime) InspectExternalExecution(ctx context.Context, handle moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
+	lease, err := r.ReadExternalExecutionLease(ctx, handle)
+	if err != nil {
+		return moduleapi.ExternalExecutionLease{}, err
+	}
+	now := time.Now().UTC()
+	if lease.State != moduleapi.ExternalExecutionLeaseStateClaimed || !lease.LeaseExpiresAt.After(now) || !lease.AbsoluteDeadlineAt.After(now) {
+		return moduleapi.ExternalExecutionLease{}, taskstore.ErrStateConflict
+	}
+	return lease, nil
+}
+
+// ReadExternalExecutionLease 返回 fence 匹配租约的只读执行绑定，不续租也不改变 Task 状态。
+// 与 InspectExternalExecution 不同，它不要求租约仍然存活：迟到回执的路由用它对已关闭的租约
+// 完成与存活租约相同的归属与 capability 校验，租约状态再由结算事务裁决。
+func (r *Runtime) ReadExternalExecutionLease(ctx context.Context, handle moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
 	if r == nil || r.repository == nil || !validExternalExecutionHandle(handle) {
 		return moduleapi.ExternalExecutionLease{}, taskstore.ErrInvalidInput
 	}
 	lease, cancelRequested, err := r.repository.GetExternalExecutionLease(ctx, handle.LeaseID)
 	if err != nil {
-		return moduleapi.ExternalExecutionLease{}, err
+		return moduleapi.ExternalExecutionLease{}, externalExecutionRefusalError(err)
 	}
-	now := time.Now().UTC()
-	if lease.FenceTokenHash != hashSubmissionSecret(handle.FenceToken) || lease.State != moduleapi.ExternalExecutionLeaseStateClaimed ||
-		!lease.LeaseExpiresAt.After(now) || !lease.AbsoluteDeadlineAt.After(now) {
-		return moduleapi.ExternalExecutionLease{}, taskstore.ErrStateConflict
+	if lease.FenceTokenHash != hashSubmissionSecret(handle.FenceToken) {
+		return moduleapi.ExternalExecutionLease{}, fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionLeaseClosed, taskstore.ErrStateConflict)
 	}
 	stage, err := r.externalExecutionStage(ctx, lease.TaskID, lease.StageID)
 	if err != nil {
@@ -286,7 +304,7 @@ func (r *Runtime) SettleExternalExecution(ctx context.Context, receipt moduleapi
 		IntegritySHA256: receipt.IntegritySHA256,
 	})
 	if err != nil {
-		return moduleapi.ExternalReceiptSettlement{}, err
+		return moduleapi.ExternalReceiptSettlement{}, externalExecutionRefusalError(err)
 	}
 	if !settlement.Idempotent {
 		eventType := taskcontract.TaskRealtimeEventStageCompleted
@@ -299,6 +317,18 @@ func (r *Runtime) SettleExternalExecution(ctx context.Context, receipt moduleapi
 		}
 	}
 	return moduleapi.ExternalReceiptSettlement{TaskID: settlement.TaskID, StageID: settlement.StageID, Status: settlement.Status, Idempotent: settlement.Idempotent}, nil
+}
+
+// externalExecutionRefusalError 把缺失的租约与状态冲突标记为可识别的非身份拒绝：回执路由据此用
+// 404/409 回应迟到的回执，而不是让代理把 401 误读为身份失效并永久停止领取。
+func externalExecutionRefusalError(err error) error {
+	switch {
+	case errors.Is(err, taskstore.ErrNotFound):
+		return fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionNotFound, err)
+	case errors.Is(err, taskstore.ErrStateConflict):
+		return fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionLeaseClosed, err)
+	}
+	return err
 }
 
 // ExpireExternalExecutions 将超时 lease 收敛到 unknown/needs_attention，不触发自动重放。
