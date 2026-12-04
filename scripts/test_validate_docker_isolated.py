@@ -839,7 +839,8 @@ class RecoveryScenarioTests(unittest.TestCase):
             fixture = self.fixture(directory)
             fixture.sql = Mock(side_effect=lambda statement: "5|runtime/v1" if statement.startswith("SELECT") else "")
             fixture.latest_claim_admission = Mock(side_effect=[None, {"class": "identity_rejected", "observed_at": "t"}])
-            with self.clock([0, 1, 2, 10 ** 9]):
+            fixture.target_execution_readiness = Mock(return_value=(True, "execution_ready"))
+            with self.clock([0, 1, 2, 3, 4]):
                 fixture.claim_admission_probe()
             self.assertEqual(fixture.record.call_args.args, ("agent-claim-admission-rejected", "passed"))
             statements = [call.args[0] for call in fixture.sql.call_args_list]
@@ -847,13 +848,23 @@ class RecoveryScenarioTests(unittest.TestCase):
             self.assertIn("capability_version = 'graft-claim-rejection-fixture'", statements[1])
             self.assertIn("capability_version = 'runtime/v1'", statements[-1])
             self.assertIn("WHERE id = 5", statements[-1])
+            # 被拒的代理失败关闭直到重启：场景结束后必须重启代理并等到准入就绪，后续恢复场景才有就绪的准入。
+            compose_calls = [call.args for call in fixture.compose.call_args_list]
+            self.assertEqual(compose_calls, [("kill", "--signal", "SIGKILL", "docker-runtime-agent"),
+                                             ("up", "-d", "--wait", "docker-runtime-agent")])
+            self.assertIs(fixture.record.call_args.kwargs["restored_ready"], True)
+            self.assertEqual(fixture.record.call_args.kwargs["restored_diagnostic_code"], "execution_ready")
         with tempfile.TemporaryDirectory() as directory:
             fixture = self.fixture(directory)
             fixture.sql = Mock(side_effect=lambda statement: "5|runtime/v1" if statement.startswith("SELECT") else "")
             fixture.latest_claim_admission = Mock(return_value={"class": "no_work"})
-            with self.clock([0, 10 ** 9]):
+            fixture.target_execution_readiness = Mock(return_value=(False, "agent_unavailable"))
+            with self.clock([0, 1, 10 ** 9, 10 ** 9 + 1, 10 ** 9 + 2, 10 ** 9 + 61]):
                 fixture.claim_admission_probe()
             self.assertEqual(fixture.record.call_args.args, ("agent-claim-admission-rejected", "failed"))
+            # 重启后仍未就绪：场景保留自己的结论，同时如实记录恢复失败的诊断码。
+            self.assertIs(fixture.record.call_args.kwargs["restored_ready"], False)
+            self.assertEqual(fixture.record.call_args.kwargs["restored_diagnostic_code"], "agent_unavailable")
             statements = [call.args[0] for call in fixture.sql.call_args_list]
             self.assertEqual(statements[-1], "UPDATE runtime_target_agent_capability_bindings SET capability_version = 'runtime/v1' WHERE id = 5")
 
@@ -1034,6 +1045,23 @@ class RecoveryScenarioTests(unittest.TestCase):
             self.assertEqual(record.args, ("agent-recovery-resume", "passed"))
             self.assertEqual(record.kwargs["resumed_stage_attempt"], 2)
             self.assertTrue(record.kwargs["same_container_and_started_at"])
+
+    def test_recovery_budget_probe_keeps_the_replayed_up_in_flight(self):
+        # 首次健康探测的 sleep 必须短于 timeout：否则探测超时，容器在重放前就被判为 unhealthy，
+        # 重放的 compose up --wait 立即失败，第二次中断无从发生（实跑证据：attempt 2 在 0.5s 内
+        # 以 provider_operation_failed 收场）。
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = self.fixture(directory)
+            (fixture.directory / "trust-evidence.json").write_text(json.dumps({"bootstrap": {"target_id": 1}}))
+            fixture.api = Mock(return_value=self.readiness_api())
+            fixture.recovery_probe_task = Mock(return_value={
+                "task_id": 0, "create_status": 201, "up_status": 202, "up_error_code": None})
+            fixture.cleanup_recovery_task = Mock()
+            with patch("validate_docker_isolated.secrets.token_hex", return_value="test"):
+                fixture.recovery_budget_probe()
+            definition = fixture.recovery_probe_task.call_args.args[1]
+            self.assertIn("test: [CMD-SHELL, 'sleep 300; exit 0']", definition)
+            self.assertIn("timeout: 600s", definition)
 
     def test_recovery_budget_probe_requires_converged_exhaustion_evidence(self):
         with tempfile.TemporaryDirectory() as directory:

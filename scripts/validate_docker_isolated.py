@@ -734,10 +734,21 @@ printf '{"approle_login":true,"pki_ca_matches_delivery":true,"ca_sha256":"%s"}\n
         finally:
             self.sql(f"UPDATE runtime_target_agent_capability_bindings SET capability_version = '{restore_value}' "
                      f"WHERE id = {int(binding_id)}")
+        # 被拒的代理按设计失败关闭：进程停止轮询，只用 bootstrap 令牌尝试重新注册；一次性令牌已消费后
+        # 只能靠进程重启恢复。绑定恢复后重启一次代理，让它用持久化身份恢复领取与遥测，后续恢复场景
+        # 才拿得到就绪的执行准入（实跑证据：不重启时准入一直停在 agent_unavailable）。
+        restored_ready, restored_diagnostic = self.restore_agent_readiness()
         passed = bool(admission) and admission.get("class") == "identity_rejected"
         self.record(scenario, "passed" if passed else "failed",
                     observed_at=(admission or {}).get("observed_at"),
+                    restored_ready=restored_ready, restored_diagnostic_code=restored_diagnostic,
                     scope="Claim rejection telemetry degrades the readiness projection without changing diagnostic_code")
+
+    def restore_agent_readiness(self, timeout: int = 60) -> tuple[bool, str]:
+        """重启代理进程并等待执行准入就绪：认领被身份拒绝的代理会失败关闭，直到重启或重新注册。"""
+        self.compose("kill", "--signal", "SIGKILL", "docker-runtime-agent")
+        self.compose("up", "-d", "--wait", "docker-runtime-agent")
+        return self.wait_execution_readiness(timeout)
 
     def recovery_resume_probe(self) -> None:
         # (c) Interruption -> automatic recovery success: the agent is killed mid-up, the expired lease
@@ -822,9 +833,12 @@ printf '{"approle_login":true,"pki_ca_matches_delivery":true,"ca_sha256":"%s"}\n
                         scope="Task execution admission is not ready; submissions would be refused")
             return
         name = "graft-recovery-budget-probe-" + secrets.token_hex(3)
+        # 健康检查的 timeout 必须大于 sleep：否则首次探测即超时，容器在重放前就被判为 unhealthy，
+        # 重放的 compose up --wait 立即以 provider_operation_failed 收场，第二次中断无从发生。
+        # 探测成功前容器保持 starting，重放会一直等待健康，从而停留在可被中断的执行窗口内。
         definition, container = self.recovery_probe_definition(name,
             "    healthcheck:\n      test: [CMD-SHELL, 'sleep 300; exit 0']\n"
-            "      interval: 1s\n      timeout: 30s\n      retries: 3\n")
+            "      interval: 1s\n      timeout: 600s\n      retries: 3\n")
         admission = self.recovery_probe_task(name, definition, recovery_probe_policy(True, 1800))
         task_id = admission["task_id"]
         if not task_id or not self.wait_for_engine_container(container):
