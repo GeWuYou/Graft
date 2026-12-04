@@ -317,17 +317,57 @@ func agentExecutionReceiptHandler(gateway moduleapi.RuntimeAgentExecutionGateway
 		receipt.Handle = moduleapi.ExternalExecutionLeaseHandle{LeaseID: ctx.Param("leaseID"), FenceToken: request.FenceToken}
 		receipt.FailureCode = strings.TrimSpace(request.FailureCode)
 		receipt.IntegritySHA256 = strings.TrimSpace(request.IntegritySHA256)
-		if !agentExecutionHandleAllowed(ctx, gateway, bindings, identity, receipt.Handle) {
-			abortAgentLedgerIdentity(ctx, logger)
+		if !agentExecutionReceiptAllowed(ctx, gateway, bindings, identity, receipt.Handle, logger) {
 			return
 		}
 		settlement, err := gateway.SettleExternalExecution(ctx.Request.Context(), receipt)
 		if err != nil {
-			abortAgentExecutionFailure(ctx, logger)
+			abortAgentExecutionSettlement(ctx, logger, err)
 			return
 		}
 		ctx.JSON(http.StatusOK, settlement)
 	}
+}
+
+// agentExecutionReceiptAllowed 校验回执归属：存活租约必须属于当前身份且 capability 仍被允许；已关闭的租约
+// （过期、已结算或 fence 不匹配）没有存活视图，迟到回执是恢复路径的一部分，交由结算事务按 fence 令牌
+// 与租约状态裁决。回执路由不得把“租约已关闭”当作身份失效回应：代理收到 401/403 会清空内存态并永久
+// 停止领取。返回 false 表示响应已写入。
+func agentExecutionReceiptAllowed(ctx *gin.Context, gateway moduleapi.RuntimeAgentExecutionGateway, bindings moduleapi.RuntimeTargetAgentBindingReader, identity AgentMTLSIdentity, handle moduleapi.ExternalExecutionLeaseHandle, logger *zap.Logger) bool {
+	lease, err := gateway.InspectExternalExecution(ctx.Request.Context(), handle)
+	switch {
+	case err == nil:
+		if lease.RuntimeTargetID == identity.TargetID && agentCapabilityAllowed(ctx, bindings, identity, lease.ProviderID, lease.Capability, lease.CapabilityVersion) {
+			return true
+		}
+		abortAgentLedgerIdentity(ctx, logger)
+	case errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed):
+		return true
+	case errors.Is(err, moduleapi.ErrExternalExecutionNotFound):
+		abortAgentExecutionNotFound(ctx, logger)
+	default:
+		abortAgentExecutionFailure(ctx, logger)
+	}
+	return false
+}
+
+// abortAgentExecutionSettlement 写入回执结算失败的响应：已被服务器自身收敛取代的回执（阶段不再处于
+// running/unknown，或 fence 失配）得到 409，服务器已不存在的租约得到 404。二者都不是身份失效，
+// 代理据此丢弃过时的执行日志并恢复领取；其余错误保持 500。
+func abortAgentExecutionSettlement(ctx *gin.Context, logger *zap.Logger, cause error) {
+	switch {
+	case errors.Is(cause, moduleapi.ErrExternalExecutionLeaseClosed):
+		logsafe.Warn(logger, "agent execution receipt superseded by server convergence", zap.String("request_id", EnsureRequestID(ctx)))
+		AbortAppError(ctx, nil, logger, apperror.New(apperror.Descriptor{Kind: apperror.KindConflict, Code: errorcode.CommonInternalError, MessageKey: messagecontract.CommonInternalError}))
+	case errors.Is(cause, moduleapi.ErrExternalExecutionNotFound):
+		abortAgentExecutionNotFound(ctx, logger)
+	default:
+		abortAgentExecutionFailure(ctx, logger)
+	}
+}
+
+func abortAgentExecutionNotFound(ctx *gin.Context, logger *zap.Logger) {
+	AbortAppError(ctx, nil, logger, apperror.New(apperror.Descriptor{Kind: apperror.KindNotFound, Code: errorcode.CommonNotFound, MessageKey: messagecontract.CommonNotFound}))
 }
 
 func abortAgentExecutionFailure(ctx *gin.Context, logger *zap.Logger) {

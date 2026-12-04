@@ -187,8 +187,75 @@ func TestInspectExternalExecutionValidatesFenceWithoutRenewing(t *testing.T) {
 	}
 	wrongFence := externalExecutionHandle(lease)
 	wrongFence.FenceToken = strings.Repeat("f", 64)
-	if _, err := runtime.InspectExternalExecution(context.Background(), wrongFence); !errors.Is(err, taskstore.ErrStateConflict) {
+	if _, err := runtime.InspectExternalExecution(context.Background(), wrongFence); !errors.Is(err, taskstore.ErrStateConflict) || !errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed) {
 		t.Fatalf("wrong fence inspection error = %v", err)
+	}
+}
+
+// 代理中断后租约整体过期：迟到回执必须仍可结算，并以可识别的非身份拒绝收场。
+// 回执路由曾把过期租约一律按身份失效（401）回应，代理因此清空内存态并永久停止领取。
+func TestExpiredExternalExecutionLeaseSettlesLateReceipt(t *testing.T) {
+	runtime, repository, lease := shortLivedExternalExecutionLease(t)
+	receipt := testExternalExecutionReceipt(lease, moduleapi.ExternalReceiptOutcomeNeedsAttention, "agent_execution_interrupted")
+	settlement, err := runtime.SettleExternalExecution(context.Background(), receipt)
+	if err != nil || settlement.Status != moduleapi.TaskStatusNeedsAttention {
+		t.Fatalf("late interrupted receipt = %#v err=%v", settlement, err)
+	}
+	// 同一回执的重放（代理未收到上一次的 200）必须幂等返回，而不是被拒绝。
+	replay, err := runtime.SettleExternalExecution(context.Background(), receipt)
+	if err != nil || !replay.Idempotent {
+		t.Fatalf("late interrupted receipt replay = %#v err=%v", replay, err)
+	}
+	stored, _, err := repository.GetExternalExecutionLease(context.Background(), lease.ID)
+	if err != nil || stored.State != moduleapi.ExternalExecutionLeaseStateSettled {
+		t.Fatalf("expired lease after late receipt = %#v err=%v", stored, err)
+	}
+}
+
+func TestExternalExecutionRefusalsStayRecognizableWithoutIdentityFailure(t *testing.T) {
+	runtime, _, lease := shortLivedExternalExecutionLease(t)
+	// 过期租约的检查保持状态冲突语义，并带上可识别的“租约已关闭”标记。
+	if _, err := runtime.InspectExternalExecution(context.Background(), externalExecutionHandle(lease)); !errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed) || !errors.Is(err, taskstore.ErrStateConflict) {
+		t.Fatalf("expired lease inspection error = %v", err)
+	}
+	// fence 失配与服务器已不存在的租约同样是确定性的非身份拒绝，供回执路由回应 409/404。
+	foreignFence := externalExecutionHandle(lease)
+	foreignFence.FenceToken = strings.Repeat("f", 64)
+	if _, err := runtime.SettleExternalExecution(context.Background(), moduleapi.ExternalExecutionReceipt{Handle: foreignFence, Outcome: moduleapi.ExternalReceiptOutcomeSuccess, IntegritySHA256: strings.Repeat("c", 64)}); !errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed) || !errors.Is(err, taskstore.ErrStateConflict) {
+		t.Fatalf("foreign fence settlement error = %v", err)
+	}
+	missing := moduleapi.ExternalExecutionLeaseHandle{LeaseID: strings.Repeat("a", 64), FenceToken: lease.FenceToken}
+	if _, err := runtime.SettleExternalExecution(context.Background(), moduleapi.ExternalExecutionReceipt{Handle: missing, Outcome: moduleapi.ExternalReceiptOutcomeSuccess, IntegritySHA256: strings.Repeat("c", 64)}); !errors.Is(err, moduleapi.ErrExternalExecutionNotFound) {
+		t.Fatalf("missing lease settlement error = %v", err)
+	}
+	if _, err := runtime.InspectExternalExecution(context.Background(), missing); !errors.Is(err, moduleapi.ErrExternalExecutionNotFound) {
+		t.Fatalf("missing lease inspection error = %v", err)
+	}
+}
+
+// shortLivedExternalExecutionLease 提交并领取一个租约很快到期的外部执行任务，并等到租约到期。
+// 服务器尚未收敛时阶段仍为 running，供迟到回执回归使用。
+func shortLivedExternalExecutionLease(t *testing.T) (*Runtime, *taskstore.SQLRepository, moduleapi.ExternalExecutionLease) {
+	t.Helper()
+	runtime, repository := newRuntimeForTest(t)
+	input := testSubmitInput(1, 1)
+	input.Plan.Stages[0].RecoveryPolicy = moduleapi.StageRecoveryManualReconcile
+	input.Plan.Stages[0].ExternalExecution = testExternalExecutionExpectation("operation-stage-1")
+	input.Plan.Stages[0].ExternalExecution.LeaseTTL = 5 * time.Millisecond
+	if _, err := runtime.Submit(context.Background(), input); err != nil {
+		t.Fatalf("submit short-lease external execution task: %v", err)
+	}
+	lease := claimTestExternalExecution(t, runtime)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, err := runtime.InspectExternalExecution(context.Background(), externalExecutionHandle(lease))
+		if errors.Is(err, moduleapi.ErrExternalExecutionLeaseClosed) {
+			return runtime, repository, lease
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("short-lease external execution lease did not expire: %v", err)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 

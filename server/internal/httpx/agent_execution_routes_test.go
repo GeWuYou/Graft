@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -234,6 +235,63 @@ func TestExecutionRoutesReturnServiceUnavailableWhenAdmissionRefusesClaim(t *tes
 	wantCode := `"code":"` + errorcode.FromMessageKey(messagecontract.CommonTaskExecutionUnavailable).String() + `"`
 	if recorder.Code != http.StatusServiceUnavailable || !strings.Contains(recorder.Body.String(), wantCode) {
 		t.Fatalf("admission refusal status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+type receiptGateway struct {
+	recordingRuntimeAgentGateway
+	inspected  moduleapi.ExternalExecutionLease
+	inspectErr error
+	settleErr  error
+}
+
+func (g *receiptGateway) InspectExternalExecution(context.Context, moduleapi.ExternalExecutionLeaseHandle) (moduleapi.ExternalExecutionLease, error) {
+	return g.inspected, g.inspectErr
+}
+
+func (g *receiptGateway) SettleExternalExecution(_ context.Context, receipt moduleapi.ExternalExecutionReceipt) (moduleapi.ExternalReceiptSettlement, error) {
+	if g.settleErr != nil {
+		return moduleapi.ExternalReceiptSettlement{}, g.settleErr
+	}
+	g.receipt = receipt
+	return moduleapi.ExternalReceiptSettlement{TaskID: 11, StageID: 12, Status: moduleapi.TaskStatusSuccess}, nil
+}
+
+// 回执路由对“租约已关闭”必须给出确定性的非身份拒绝：代理把 401/403 当作身份失效，
+// 会清空内存态并永久停止领取（回归点：代理中断后租约过期，迟到回执被回以 401）。
+func TestExecutionRoutesAnswerClosedLeaseReceiptsWithoutIdentityFailure(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	closed := fmt.Errorf("%w: %w", moduleapi.ErrExternalExecutionLeaseClosed, errors.New("state conflict"))
+	for _, test := range []struct {
+		name        string
+		inspected   moduleapi.ExternalExecutionLease
+		inspectErr  error
+		settleErr   error
+		wantStatus  int
+		wantSettled bool
+	}{
+		{name: "closed lease settles", inspectErr: closed, wantStatus: http.StatusOK, wantSettled: true},
+		{name: "closed lease superseded by server convergence", inspectErr: closed, settleErr: closed, wantStatus: http.StatusConflict},
+		{name: "unknown lease", inspectErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
+		{name: "unknown lease reported by settlement", inspectErr: closed, settleErr: moduleapi.ErrExternalExecutionNotFound, wantStatus: http.StatusNotFound},
+		{name: "live lease owned by another target", inspected: moduleapi.ExternalExecutionLease{RuntimeTargetID: 8, ProviderID: "docker", Capability: "compose_execution", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
+		{name: "live lease with a capability no longer allowed", inspected: moduleapi.ExternalExecutionLease{RuntimeTargetID: 7, ProviderID: "docker", Capability: "oci-build", CapabilityVersion: "docker/v1"}, wantStatus: http.StatusUnauthorized},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			gateway := &receiptGateway{inspected: test.inspected, inspectErr: test.inspectErr, settleErr: test.settleErr}
+			server := newExecutionAgentTestServer()
+			binding := moduleapi.RuntimeTargetAgentBinding{IdentityID: "identity-7", Generation: 2, CertificateSerial: "serial-7", PublicKeyFingerprint: "fingerprint-7", ExpiresAt: time.Now().Add(time.Hour), TargetID: 7, AgentID: "agent-7", ProviderID: "docker", Capabilities: []string{"compose_execution"}, CapabilityVersion: "docker/v1", Status: moduleapi.RuntimeTargetAgentStatusActive}
+			if err := server.ConfigureExecutionRoutes(gateway, recordingAgentBindingReader{binding: binding}); err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/agent/v1/execution-leases/lease-1/receipts", strings.NewReader(`{"fence_token":"fence-1","outcome":"success","integrity_sha256":"`+strings.Repeat("a", 64)+`"}`))
+			request.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			server.engine.ServeHTTP(recorder, request)
+			if settled := gateway.receipt.Handle.LeaseID == "lease-1"; recorder.Code != test.wantStatus || settled != test.wantSettled {
+				t.Fatalf("receipt status=%d want=%d settled=%v body=%s", recorder.Code, test.wantStatus, settled, recorder.Body.String())
+			}
+		})
 	}
 }
 
