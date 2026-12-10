@@ -509,7 +509,7 @@ describe('DashboardWorkbench', () => {
     expect(empty.find('.workbench-surface--resources').exists()).toBe(false);
   });
 
-  it('keeps warning/unknown semantics distinct from error and filters drawer navigation entries', async () => {
+  it('keeps warning/unknown semantics distinct from error and filters drawer navigation without capping at home actions', async () => {
     const wrapper = mountWorkbench({
       navigationLinks: [
         {
@@ -530,6 +530,24 @@ describe('DashboardWorkbench', () => {
           route_location: '/logs/access',
           order: 2,
         },
+        {
+          id: 'application-logs',
+          module_key: 'application-log',
+          title: 'Application Logs',
+          group: 'Observability',
+          icon: 'application-log',
+          route_location: '/logs/application',
+          order: 3,
+        },
+        {
+          id: 'audit-logs',
+          module_key: 'audit',
+          title: 'Audit Logs',
+          group: 'Security',
+          icon: 'audit-trail',
+          route_location: '/audit/logs',
+          order: 4,
+        },
       ],
     });
     expect(wrapper.get('[data-attention-id="access-log-source"]').classes()).toContain('attention-row--warning');
@@ -538,8 +556,11 @@ describe('DashboardWorkbench', () => {
     expect(wrapper.find('.health-row--emphasized').exists()).toBe(false);
 
     await wrapper.get('input').setValue('logs');
-    expect(wrapper.findAll('.quick-entry-drawer__navigation-item')).toHaveLength(1);
+    expect(wrapper.find('.quick-entry-drawer__frequent').exists()).toBe(false);
+    expect(wrapper.findAll('.quick-entry-drawer__navigation-item')).toHaveLength(3);
     expect(wrapper.text()).toContain('Access Logs');
+    expect(wrapper.text()).toContain('Application Logs');
+    expect(wrapper.text()).toContain('Audit Logs');
     expect(wrapper.text()).not.toContain('Build Jobs');
   });
 
