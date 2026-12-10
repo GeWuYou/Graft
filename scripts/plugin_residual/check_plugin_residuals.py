@@ -17,7 +17,6 @@ ALLOWLIST_PATH = pathlib.Path(__file__).resolve().with_name("allowlist.json")
 PATTERN = re.compile(r"\bplugin\b|\bplugins\b|\bPlugin\b|server/plugins")
 SKIP_PATH_PREFIXES = (
     ".git/",
-    "ai-plan/public/archive/",
     "web/bun.lock",
     "web/package.json",
     "web/env.d.ts",

@@ -5,7 +5,7 @@ description: "Publish an explicitly requested Graft branch or diagnose push fail
 
 # Graft Push
 
-Follow [root governance](../../../AGENTS.md) and [delivery details](../../../ai-plan/design/governance/ai/仓库协作与交付细则.md). Reuse this task's receipt and validation evidence. A diagnosis request is read-only; an explicit push request authorizes completing its necessary local commit/validation path and publishing the confirmed branch.
+Follow [root governance](../../../AGENTS.md) and [delivery details](../../../engineering/design/governance/ai/仓库协作与交付细则.md). Reuse this task's receipt and validation evidence. A diagnosis request is read-only; an explicit push request authorizes completing its necessary local commit/validation path and publishing the confirmed branch.
 
 ## Prepare the Branch
 

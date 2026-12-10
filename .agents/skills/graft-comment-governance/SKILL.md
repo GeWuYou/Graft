@@ -5,7 +5,7 @@ description: "Review or edit meaningful Chinese comments in handwritten Graft Go
 
 # Graft Comment Governance
 
-Apply [the comment standard](../../../ai-plan/design/governance/ai/代码注释与模块文档规范.md) and [root governance](../../../AGENTS.md). Reuse this task's startup, subdomain reading, and validation evidence.
+Apply [the comment standard](../../../engineering/design/governance/ai/代码注释与模块文档规范.md) and [root governance](../../../AGENTS.md). Reuse this task's startup, subdomain reading, and validation evidence.
 
 Review changed handwritten Go, TypeScript, and Vue files at code-task closeout. Inspect implementation, callers, tests, and existing comments; generated, third-party, migration, and build artifacts are exempt unless explicitly included. Stale comments are defects.
 
@@ -39,7 +39,7 @@ Remove or rewrite comments that merely translate names, types, templates, or fra
 
 ## Delegation and Closeout
 
-A small comment change can be handled locally. For useful disjoint batches, follow root delegation policy and the [host mapping](../graft-multi-agent-batch/references/host-delegation.md): choose a verified same/lower model, or inherit the parent when comparison is unavailable. Comment generation has no special model tier.
+A small comment change can be handled locally. For useful disjoint batches, follow root delegation policy in [AGENTS.md](../../../AGENTS.md): choose a verified same/lower model, or inherit the parent when comparison is unavailable. Comment generation has no special model tier.
 
 Report changed paths, meaningful additions/updates/removals or `none-needed`, and any exemptions or semantic gaps. Formatting and comment-presence checks do not prove quality.
 

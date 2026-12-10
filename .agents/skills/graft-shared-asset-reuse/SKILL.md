@@ -8,7 +8,7 @@ description: "Discover reusable Graft assets and maintain curated registries whe
 Use this skill when a task may add, move, rename, remove, replace, or duplicate reusable assets in `web`, `server`,
 OpenAPI, validation scripts, or repository skills.
 
-Treat root [AGENTS.md](../../../AGENTS.md) and [ai-plan/design/governance/platform/共享资产复用治理规范.md](../../../ai-plan/design/governance/platform/共享资产复用治理规范.md) as the governance sources. This skill does not replace
+Treat root [AGENTS.md](../../../AGENTS.md) and [engineering/design/governance/platform/共享资产复用治理规范.md](../../../engineering/design/governance/platform/共享资产复用治理规范.md) as the governance sources. This skill does not replace
 startup, validation, commit, closeout, OpenAPI, web, server, or lessons-learned governance.
 
 ## 1. Purpose
@@ -58,14 +58,14 @@ For changes without reusable-asset impact, no separate preflight report is neede
 
 After normal startup preflight, read:
 
-- [ai-plan/design/governance/platform/共享资产复用治理规范.md](../../../ai-plan/design/governance/platform/共享资产复用治理规范.md)
+- [engineering/design/governance/platform/共享资产复用治理规范.md](../../../engineering/design/governance/platform/共享资产复用治理规范.md)
 - the relevant registry files:
   - `.ai/registries/web-shared-assets.yaml`
   - `.ai/registries/server-shared-assets.yaml`
   - `.ai/registries/cross-boundary-assets.yaml`
 - [web/AGENTS.md](../../../web/AGENTS.md) for frontend work
 - [server/AGENTS.md](../../../server/AGENTS.md) for backend work
-- [ai-plan/design/governance/platform/契约治理与魔法值治理规范.md](../../../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md) for stable contracts or cross-boundary values
+- [engineering/design/governance/platform/契约治理与魔法值治理规范.md](../../../engineering/design/governance/platform/契约治理与魔法值治理规范.md) for stable contracts or cross-boundary values
 
 Read only registries whose owned reusable capabilities change; a governance filename alone does not require all three.
 

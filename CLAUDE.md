@@ -157,4 +157,4 @@ For deep conventions and rules beyond this file:
 - `server/AGENTS.md` — Backend task lifecycle, module design rules, database conventions, authorization rules
 - `web/AGENTS.md` — Frontend directory authority, component patterns, i18n governance, route registration
 - `DESIGN.md` — UI design system, page type registry, component composition guidelines
-- `ai-plan/design/architecture/` — Architecture decision records and design documents
+- `engineering/design/architecture/` — Architecture decision records and design documents

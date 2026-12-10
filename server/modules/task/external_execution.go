@@ -117,14 +117,14 @@ func (r *Runtime) RenewExternalExecution(ctx context.Context, handle moduleapi.E
 	}
 	current, _, err := r.repository.GetExternalExecutionLease(ctx, handle.LeaseID)
 	if err != nil {
-		return moduleapi.ExternalExecutionLease{}, err
+		return moduleapi.ExternalExecutionLease{}, externalExecutionRefusalError(err)
 	}
 	updated, cancelRequested, err := r.repository.RenewExternalExecutionLease(ctx, taskstore.RenewExternalExecutionLeaseInput{
 		ID: handle.LeaseID, FenceTokenHash: hashSubmissionSecret(handle.FenceToken),
 		LeaseExpiresAt: time.Now().UTC().Add(current.LeaseTTL),
 	})
 	if err != nil {
-		return moduleapi.ExternalExecutionLease{}, err
+		return moduleapi.ExternalExecutionLease{}, externalExecutionRefusalError(err)
 	}
 	stage, err := r.externalExecutionStage(ctx, updated.TaskID, updated.StageID)
 	if err != nil {
@@ -174,10 +174,10 @@ func (r *Runtime) ResolveExternalExecutionMaterial(ctx context.Context, handle m
 	}
 	lease, _, err := r.repository.GetExternalExecutionLease(ctx, handle.LeaseID)
 	if err != nil {
-		return moduleapi.ExternalExecutionMaterial{}, err
+		return moduleapi.ExternalExecutionMaterial{}, externalExecutionRefusalError(err)
 	}
 	if !externalExecutionLeaseFenceValid(lease, handle, time.Now().UTC()) {
-		return moduleapi.ExternalExecutionMaterial{}, taskstore.ErrStateConflict
+		return moduleapi.ExternalExecutionMaterial{}, externalExecutionRefusalError(taskstore.ErrStateConflict)
 	}
 	stage, err := r.externalExecutionStage(ctx, lease.TaskID, lease.StageID)
 	if err != nil {
@@ -222,17 +222,17 @@ func (r *Runtime) RecordExternalExecutionResult(ctx context.Context, result modu
 	}
 	lease, _, err := r.repository.GetExternalExecutionLease(ctx, result.Handle.LeaseID)
 	if err != nil {
-		return err
+		return externalExecutionRefusalError(err)
 	}
 	if !externalExecutionLeaseFenceValid(lease, result.Handle, time.Now().UTC()) {
-		return taskstore.ErrStateConflict
+		return externalExecutionRefusalError(taskstore.ErrStateConflict)
 	}
 	resultDigest := sha256.Sum256(append(append([]byte(strings.TrimSpace(result.Protocol)), 0), result.Payload...))
 	if err := r.repository.RecordExternalExecutionResultDigest(ctx, taskstore.RecordExternalExecutionResultDigestInput{
 		LeaseID: result.Handle.LeaseID, FenceTokenHash: hashSubmissionSecret(result.Handle.FenceToken),
 		ResultSHA256: fmt.Sprintf("%x", resultDigest), RecordedAt: time.Now().UTC(),
 	}); err != nil {
-		return err
+		return externalExecutionRefusalError(err)
 	}
 	stage, err := r.externalExecutionStage(ctx, lease.TaskID, lease.StageID)
 	if err != nil {
@@ -263,13 +263,13 @@ func (r *Runtime) AppendExternalExecutionLogs(ctx context.Context, batch modulea
 	}
 	lease, _, err := r.repository.GetExternalExecutionLease(ctx, batch.Handle.LeaseID)
 	if err != nil {
-		return err
+		return externalExecutionRefusalError(err)
 	}
 	if err := r.repository.AppendExternalExecutionLogs(ctx, taskstore.AppendExternalExecutionLogsInput{
 		LeaseID: batch.Handle.LeaseID, FenceTokenHash: hashSubmissionSecret(batch.Handle.FenceToken),
 		Entries: batch.Entries, OccurredAt: time.Now().UTC(),
 	}); err != nil {
-		return err
+		return externalExecutionRefusalError(err)
 	}
 	r.publishTask(lease.TaskID, taskcontract.TaskRealtimeEventLogAppended)
 	return nil
@@ -319,8 +319,8 @@ func (r *Runtime) SettleExternalExecution(ctx context.Context, receipt moduleapi
 	return moduleapi.ExternalReceiptSettlement{TaskID: settlement.TaskID, StageID: settlement.StageID, Status: settlement.Status, Idempotent: settlement.Idempotent}, nil
 }
 
-// externalExecutionRefusalError 把缺失的租约与状态冲突标记为可识别的非身份拒绝：回执路由据此用
-// 404/409 回应迟到的回执，而不是让代理把 401 误读为身份失效并永久停止领取。
+// externalExecutionRefusalError 把缺失的租约与状态冲突标记为可识别的非身份拒绝：续租、取材、结果、
+// 日志与回执路由据此用 404/409 回应非存活租约，而不是让代理把 401 误读为身份失效并永久停止领取。
 func externalExecutionRefusalError(err error) error {
 	switch {
 	case errors.Is(err, taskstore.ErrNotFound):

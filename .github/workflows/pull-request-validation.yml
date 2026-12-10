@@ -7,7 +7,7 @@ on:
 #      - ".github/workflows/**"
 #      - "AGENTS.md"
 #      - "README.md"
-#      - "ai-plan/**"
+#      - "engineering/**"
 #      - "server/**"
 #      - "web/**"
   push:
@@ -16,7 +16,7 @@ on:
 #      - ".github/workflows/**"
 #      - "AGENTS.md"
 #      - "README.md"
-#      - "ai-plan/**"
+#      - "engineering/**"
 #      - "server/**"
 #      - "web/**"
 

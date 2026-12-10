@@ -5,7 +5,7 @@ description: "Review Graft backend hotspot reads, cache ownership, invalidation,
 
 # Graft Cache Governance
 
-Review backend read hotspots under [root governance](../../../AGENTS.md) and [cache/config authority](../../../ai-plan/design/governance/platform/缓存治理与系统配置读取加速规范.md). Reuse the current receipt and relevant subdomain evidence. Read System Config, notification, or container design only when their semantics change.
+Review backend read hotspots under [root governance](../../../AGENTS.md) and [cache/config authority](../../../engineering/design/governance/platform/缓存治理与系统配置读取加速规范.md). Reuse the current receipt and relevant subdomain evidence. Read System Config, notification, or container design only when their semantics change.
 
 ## Authority and Strategy
 
@@ -25,7 +25,7 @@ Prefer current facilities:
 
 Direct Redis is allowed only for core transport, module-owned Redis-backed facts, or best-effort invalidation transport. It must not mirror database authority for convenience, bypass resolvers, or introduce ad-hoc keys/TTL as another authority.
 
-A shared cache helper requires at least two authority owners with the same mechanical need. Keep business DTOs, override-table access, business key policy, and configuration authority out of the helper; otherwise retain the behavior in its module. Use [shared-asset governance](../../../ai-plan/design/governance/platform/共享资产复用治理规范.md) when introducing or changing a reusable facility.
+A shared cache helper requires at least two authority owners with the same mechanical need. Keep business DTOs, override-table access, business key policy, and configuration authority out of the helper; otherwise retain the behavior in its module. Use [shared-asset governance](../../../engineering/design/governance/platform/共享资产复用治理规范.md) when introducing or changing a reusable facility.
 
 For System Config, preserve `configregistry -> system-config -> resolver/snapshot` authority. Modules never query override tables directly; Redis and web never own effective values. `runtime_apply_mode` remains the canonical apply signal; do not infer it in web.
 

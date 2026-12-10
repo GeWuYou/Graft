@@ -526,11 +526,17 @@ class PluginDiscoveryTests(unittest.TestCase):
             _, findings = MODULE.discover_skill_files(root)
             self.assertTrue(any('missing SKILL.md' in item.message for item in findings))
 
-    def test_current_repository_preserves_48_repository_and_5_plugin_entries(self) -> None:
+    def test_current_repository_preserves_42_repository_and_5_plugin_entries(self) -> None:
         skills, findings = MODULE.discover_skill_files()
         self.assertEqual(findings, [])
-        self.assertGreaterEqual(sum(skill.is_relative_to(MODULE.SKILLS_DIR) for skill in skills), 48)
-        self.assertGreaterEqual(len(skills), 53)
+        self.assertGreaterEqual(sum(skill.is_relative_to(MODULE.SKILLS_DIR) for skill in skills), 42)
+        self.assertGreaterEqual(len(skills), 47)
+
+    def test_retired_ai_plan_directory_is_forbidden_and_gitignored(self) -> None:
+        findings = MODULE.validate_no_private_config_tracked({"ai-plan/public/topic/README.md"})
+        self.assertTrue(any("ai-plan/public/topic/README.md" in item.format() for item in findings))
+        self.assertEqual(MODULE.validate_gitignore(), [])
+        self.assertIn("engineering/AGENTS.md", MODULE.GUIDANCE_BUDGETS)
 
 
 class PRMachineContractTests(unittest.TestCase):

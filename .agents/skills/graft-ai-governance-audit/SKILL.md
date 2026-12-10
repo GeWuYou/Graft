@@ -5,7 +5,7 @@ description: "Audit Graft AI tooling, skills, helper scripts, environment invent
 
 # Graft AI Governance Audit
 
-Use this skill to evaluate or maintain `Graft` AI governance across MCP, skills, `ai-plan`, Python helpers, and
+Use this skill to evaluate or maintain `Graft` AI governance across MCP, skills, `engineering/**`, Python helpers, and
 environment inventory.
 
 Treat root [AGENTS.md](../../../AGENTS.md) as the startup and execution-governance source of truth. This skill is a docs/automation audit
@@ -18,17 +18,16 @@ workflow; it does not replace repository startup, validation, closeout, or commi
    runtime contracts.
 3. Reuse already-read evidence; consult only changed authority:
    - `.ai/environment/tools.ai.yaml` when tool capability or inventory is affected
-   - [ai-plan/design/governance/ai/AI工具与MCP接入治理规范.md](../../../ai-plan/design/governance/ai/AI工具与MCP接入治理规范.md)
-   - [ai-plan/design/governance/ai/CodeGraph-MCP-辅助开发规范.md](../../../ai-plan/design/governance/ai/CodeGraph-MCP-辅助开发规范.md) when CodeGraph is involved
-   - [ai-plan/design/governance/frontend/TDesign-MCP-辅助开发规范.md](../../../ai-plan/design/governance/frontend/TDesign-MCP-辅助开发规范.md) when TDesign or frontend component generation is involved
+   - [engineering/design/governance/ai/AI工具与MCP接入治理规范.md](../../../engineering/design/governance/ai/AI工具与MCP接入治理规范.md)
+   - [engineering/design/governance/ai/CodeGraph-MCP-辅助开发规范.md](../../../engineering/design/governance/ai/CodeGraph-MCP-辅助开发规范.md) when CodeGraph is involved
+   - [engineering/design/governance/frontend/TDesign-MCP-辅助开发规范.md](../../../engineering/design/governance/frontend/TDesign-MCP-辅助开发规范.md) when TDesign or frontend component generation is involved
 4. Inspect concurrent work before edits:
    - `git status --short`
-   - keep ownership limited to AI governance docs, `.agents/skills/**` governance files, `scripts/**` audit helpers,
+   - keep ownership limited to `engineering/**` governance docs, `.agents/skills/**` governance files, `scripts/**` audit helpers,
      and generated `.ai/environment/**` inventory when the task explicitly refreshes environment truth
-   - when the task includes `ai-plan/**`, pair this workflow with `graft-ai-plan-governance`; if authority discovery
-     requires a change outside that governed scope, escalate to the smallest responsible owner and record the
-     canonical owner plus minimal widened scope in closeout evidence
-   - do not stage unrelated `server`, `web`, OpenAPI, dashboard, topic recovery, or generated artifact changes
+   - if authority discovery requires a change outside that governed scope, escalate to the smallest responsible owner and
+     record the canonical owner plus minimal widened scope in closeout evidence
+   - do not stage unrelated `server`, `web`, OpenAPI, dashboard, or generated artifact changes
 5. Check live local tool state when relevant:
    - `codex mcp list`
    - `codex mcp get <name>`
@@ -59,7 +58,7 @@ python3 scripts/run_skill_tests.py
    - startup receipt
    - MCP adoption status
    - skill coverage or drift
-   - workflow-level drift such as `graft-work-intake` inventing rules outside document authority
+   - workflow-level drift or any attempt to revive the retired `ai-plan/` task-diary directory
    - Python helper status
    - validation commands and results
    - any rejected tool and concrete reason
@@ -69,22 +68,21 @@ python3 scripts/run_skill_tests.py
 - Do not add MCP servers to `server/go.mod`, `web/package.json`, CI, hooks, or runtime scripts.
 - Do not commit personal MCP client configuration, tokens, database DSNs, `.codegraph/**`, `.ai/venv/**`, or browser
   artifacts.
-- Do not introduce `memory` MCP or another hidden recovery store; use `ai-plan/public/**`.
+- Do not introduce `memory` MCP or another hidden recovery store; durable decisions belong in `engineering/**` and temporary local notes belong only in ignored `.local/`.
 - Do not use GitHub or database MCP write capabilities unless a repository skill explicitly owns the permission,
   workflow, and closeout evidence.
 - Keep Context7, GitHub MCP, and Playwright MCP in user-level Codex MCP config only; do not commit client config.
 - Use Context7 for current external library documentation, GitHub MCP for read-only PR/Actions context, and Playwright
   MCP as browser exploration before `graft-web-browser-agent` captures reproducible evidence.
 - Keep new skills concise and prefer scripts for deterministic checks.
-- If a thin workflow skill such as `graft-work-intake` exists, verify that it routes through documented `Work Intake`
-  and `Work Contract` rules instead of creating a second intake authority.
+- Verify that the retired `ai-plan/` directory remains gitignored and absent from tracked files.
 
 ## Closeout Evidence
 
 ```text
 AI governance audit:
 - task_class: docs/automation
-- owned_scope: ai-plan/design/**, .agents/skills/**, scripts/**, .ai/environment/** when inventory refresh is explicit
+- owned_scope: engineering/design/**, .agents/skills/**, scripts/**, .ai/environment/** when inventory refresh is explicit
 - authority_owner: <canonical owner and any minimal cross-scope escalation, or none>
 - tools_checked: codex mcp list / validate_ai_governance / repository unittest / run_skill_tests
 - mcp_changes: adopted | pilot | rejected | none

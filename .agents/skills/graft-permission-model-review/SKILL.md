@@ -15,7 +15,7 @@ design, and normal validation; it does not create a second policy engine or clie
 
 Reuse startup and applicable subdomain guidance. Trace the changed permission from its module contract to affected protected operations and projections.
 
-Use [backend security rules](../../../ai-plan/design/governance/backend/后端安全与信任边界治理规范.md) for authorization/trust changes; consult navigation rules for changed placement or route ownership, audit design for changed emission requirements, and notification design only when notification behavior changes. Read both [server](../../../server/AGENTS.md) and [web](../../../web/AGENTS.md) when the permission change crosses their boundary, reusing existing reads.
+Use [backend security rules](../../../engineering/design/governance/backend/后端安全与信任边界治理规范.md) for authorization/trust changes; consult navigation rules for changed placement or route ownership, audit design for changed emission requirements, and notification design only when notification behavior changes. Read both [server](../../../server/AGENTS.md) and [web](../../../web/AGENTS.md) when the permission change crosses their boundary, reusing existing reads.
 
 Cover affected concerns in the integrated review; unrelated capabilities and consumer paths need no inventory.
 

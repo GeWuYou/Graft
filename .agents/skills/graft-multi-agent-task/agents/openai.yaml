@@ -1,4 +1,0 @@
-interface:
-  display_name: "Graft Multi-Agent Task"
-  short_description: "Run a multi-agent slice and close it out safely"
-  default_prompt: "Use $graft-multi-agent-task for this bounded delegated slice, returning validated evidence under the assigned ownership and commit authority."
