@@ -30,7 +30,10 @@ const (
 )
 
 var errExecutionNoWork = errors.New("no execution lease available")
-var errAgentIdentityRejected = errors.New("agent identity rejected")
+var (
+	errAgentIdentityRejected = errors.New("agent identity rejected")
+	errExecutionLeaseClosed  = errors.New("agent execution lease closed")
+)
 
 type executionLease struct {
 	ID                    string          `json:"lease_id"`
@@ -112,11 +115,8 @@ func renewExecutionLease(ctx context.Context, client *http.Client, agentURL stri
 	if err != nil {
 		return executionLease{}, err
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return executionLease{}, errAgentIdentityRejected
-	}
-	if status != http.StatusOK {
-		return executionLease{}, errors.New("agent execution renewal rejected")
+	if err := classifyExecutionLeaseHTTPStatus(status, http.StatusOK, "agent execution renewal rejected"); err != nil {
+		return executionLease{}, err
 	}
 	return renewed, nil
 }
@@ -126,13 +126,7 @@ func appendExecutionLogs(ctx context.Context, client *http.Client, agentURL stri
 	if err != nil {
 		return err
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return errAgentIdentityRejected
-	}
-	if status != http.StatusNoContent {
-		return errors.New("agent execution log rejected")
-	}
-	return nil
+	return classifyExecutionLeaseHTTPStatus(status, http.StatusNoContent, "agent execution log rejected")
 }
 
 func resolveExecutionMaterial(ctx context.Context, client *http.Client, agentURL string, lease executionLease) (executionMaterial, error) {
@@ -141,10 +135,10 @@ func resolveExecutionMaterial(ctx context.Context, client *http.Client, agentURL
 	if err != nil {
 		return executionMaterial{}, err
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return executionMaterial{}, errAgentIdentityRejected
+	if err := classifyExecutionLeaseHTTPStatus(status, http.StatusOK, "agent execution material rejected"); err != nil {
+		return executionMaterial{}, err
 	}
-	if status != http.StatusOK || strings.TrimSpace(material.Protocol) == "" || len(material.Payload) == 0 {
+	if strings.TrimSpace(material.Protocol) == "" || len(material.Payload) == 0 {
 		return executionMaterial{}, errors.New("agent execution material rejected")
 	}
 	return material, nil
@@ -162,13 +156,22 @@ func submitExecutionResult(ctx context.Context, client *http.Client, agentURL st
 	if err != nil {
 		return err
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+	return classifyExecutionLeaseHTTPStatus(status, http.StatusNoContent, "agent execution result rejected")
+}
+
+// classifyExecutionLeaseHTTPStatus 把租约操作路由的状态码区分为身份失效（401/403）与非存活租约拒绝（404/409）：
+// 后者不清空代理内存态、不触发重新注册，由调用方按过时租约有界收敛并继续领取。
+func classifyExecutionLeaseHTTPStatus(status, okStatus int, fallbackMessage string) error {
+	switch status {
+	case okStatus:
+		return nil
+	case http.StatusUnauthorized, http.StatusForbidden:
 		return errAgentIdentityRejected
+	case http.StatusConflict, http.StatusNotFound:
+		return errExecutionLeaseClosed
+	default:
+		return errors.New(fallbackMessage)
 	}
-	if status != http.StatusNoContent {
-		return errors.New("agent execution result rejected")
-	}
-	return nil
 }
 
 func settleExecution(ctx context.Context, client *http.Client, agentURL string, journal executionJournal) (executionSettlement, error) {
@@ -215,7 +218,7 @@ func executeLeaseWithOperation(ctx context.Context, client *http.Client, c confi
 		return replayTerminalExecution(ctx, client, c, journal)
 	}
 	if err := appendExecutionLogs(ctx, client, c.AgentURL, lease, []executionLogEntry{{Stream: "system", Level: "info", Line: "execution lease accepted"}}); err != nil {
-		return err
+		return handleLeaseExecutionError(ctx, client, c, journal, err)
 	}
 	if lease.CancellationRequested {
 		return settleObservedCancellation(ctx, client, c, lease)
@@ -226,7 +229,7 @@ func executeLeaseWithOperation(ctx context.Context, client *http.Client, c confi
 		return err
 	}
 	if err := appendExecutionLogs(ctx, client, c.AgentURL, lease, []executionLogEntry{{Stream: "system", Level: "info", Line: "provider operation started"}}); err != nil {
-		return err
+		return handleLeaseExecutionError(ctx, client, c, journal, err)
 	}
 	return waitForProviderOperation(ctx, client, c, lease, journal, operation)
 }
@@ -269,7 +272,7 @@ func waitForProviderOperation(ctx context.Context, client *http.Client, c config
 			renewed, err := renewExecutionLease(ctx, client, c.AgentURL, lease)
 			if err != nil {
 				cancel()
-				return err
+				return handleLeaseExecutionError(ctx, client, c, journal, err)
 			}
 			lease = renewed
 			if lease.CancellationRequested {
@@ -287,7 +290,7 @@ func completeProviderOperation(ctx context.Context, client *http.Client, c confi
 		}
 		// Build 结果只在有效 fence 下瞬时交付；未交付成功前不得把 journal 写成可重放的终态。
 		if err := submitExecutionResult(ctx, client, c.AgentURL, lease, result); err != nil {
-			return err
+			return handleLeaseExecutionError(ctx, client, c, journal, err)
 		}
 	}
 	journal.Lease, journal.Phase, journal.Outcome, journal.FailureCode = lease, executionJournalTerminal, result.Outcome, result.FailureCode
@@ -296,9 +299,21 @@ func completeProviderOperation(ctx context.Context, client *http.Client, c confi
 		return err
 	}
 	if err := appendExecutionLogs(ctx, client, c.AgentURL, lease, []executionLogEntry{{Stream: "system", Level: "info", Line: "provider operation completed"}}); err != nil {
-		return err
+		return handleLeaseExecutionError(ctx, client, c, journal, err)
 	}
 	return replayTerminalExecution(ctx, client, c, journal)
+}
+
+// handleLeaseExecutionError 在服务端以非身份状态码（404/409）拒绝租约操作时有界收敛本地日志，
+// 防止过时 journal 残留在磁盘阻塞后续领取；身份失效与其它传输错误保持原样返回。
+func handleLeaseExecutionError(ctx context.Context, client *http.Client, c config, journal executionJournal, err error) error {
+	if !errors.Is(err, errExecutionLeaseClosed) {
+		return err
+	}
+	if recoverErr := recoverExpiredExecutionJournal(ctx, client, c, journal); recoverErr != nil {
+		return recoverErr
+	}
+	return errExecutionLeaseClosed
 }
 
 func settleObservedCancellation(ctx context.Context, client *http.Client, c config, lease executionLease) error {
@@ -543,6 +558,12 @@ func recoverExecutionJournals(ctx context.Context, client *http.Client, c config
 			continue
 		}
 		if err := executeLease(ctx, client, c, journal.Lease); err != nil {
+			if errors.Is(err, errExecutionLeaseClosed) {
+				if recoverErr := recoverExpiredExecutionJournal(ctx, client, c, journal); recoverErr != nil {
+					return recoverErr
+				}
+				continue
+			}
 			return err
 		}
 	}
