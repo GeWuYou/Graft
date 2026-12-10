@@ -231,3 +231,13 @@ class GovernanceWorkflowTests(unittest.TestCase):
         self.assertIn("python3 scripts/check_compose_parse.py", commands)
         self.assertIn("scripts/test_check_compose_parse.py", commands)
 
+    def test_code_hygiene_ratchet_is_wired_into_governance_and_server_lint(self):
+        gov_steps = self.jobs["ai-governance-check"]["steps"]
+        checkout = next(step for step in gov_steps if step.get("name") == "Checkout repository")
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        gov_commands = "\n".join(step.get("run", "") for step in gov_steps)
+        self.assertIn("scripts/hygiene_ratchet/check_hygiene_ratchet.py --mode static --check-monotonicity", gov_commands)
+        self.assertIn("scripts/hygiene_ratchet/test_check_hygiene_ratchet.py", gov_commands)
+        lint_commands = "\n".join(step.get("run", "") for step in self.jobs["server-lint"]["steps"])
+        self.assertIn("scripts/hygiene_ratchet/check_hygiene_ratchet.py --mode server-deadcode", lint_commands)
+

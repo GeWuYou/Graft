@@ -46,6 +46,11 @@ backend buildtest 先运行 OpenAPI bundle）；`--deadline-seconds` 是进程�
 文件执行离线 parse-only 校验：以 `/dev/null` 作为环境文件、注入占位 digest 并禁用 Docker daemon
 与宿主机认证配置，且检出任何未登记的新 Compose 文件；PR 流水线中由阻断 job `Compose Parse-Only Check` 自动执行。
 
+`just check-hygiene-ratchet`（`scripts/hygiene_ratchet/check_hygiene_ratchet.py`）维护手写源码的文件尺寸（默认 500 行）、
+重复代码（25 行归一化窗口，补充前端 `jscpd` 与后端 `dupl`）及死代码（后端 `golangci-lint` `unused` 与前端零容忍 `knip`）
+防回潮基线 `scripts/hygiene_ratchet/baseline.json`；基线受单调性门禁约束，只允许通过 `--tighten` 收敛而禁止放宽，
+显式忽略标记须采用带 `reason=<说明>` 的 `graft-hygiene:ignore-*` 注释。
+
 ## Bun workspace 与 Turbo
 
 根 `package.json`、`bun.lock` 统一管理 JavaScript 依赖，`bun install --frozen-lockfile` 在根目录执行。
