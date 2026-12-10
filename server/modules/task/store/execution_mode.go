@@ -53,9 +53,10 @@ const ExecutionOwnershipAdmissionDegraded = "execution_admission_degraded"
 type ExecutionOwnership struct {
 	Lost       <-chan struct{}
 	lost       chan struct{}
-	connection *sql.Conn
-	cancel     context.CancelFunc
-	once       sync.Once
+	connection  *sql.Conn
+	cancel      context.CancelFunc
+	monitorDone chan struct{}
+	once        sync.Once
 	conflict   sync.Once
 
 	mu       sync.Mutex
@@ -189,7 +190,7 @@ func (o *ExecutionOwnership) releaseConnection(ctx context.Context) error {
 	return err
 }
 
-// Close 仅在 worker 停止后释放当前运行时的执行所有权。
+// Close 仅在 worker 停止后释放当前运行时的执行所有权，并等待后台监视循环退出后再释放连接。
 func (o *ExecutionOwnership) Close() error {
 	if o == nil {
 		return nil
@@ -198,6 +199,9 @@ func (o *ExecutionOwnership) Close() error {
 	o.once.Do(func() {
 		if o.cancel != nil {
 			o.cancel()
+		}
+		if o.monitorDone != nil {
+			<-o.monitorDone
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
@@ -232,8 +236,12 @@ func (r *SQLRepository) AcquireExecutionOwnership(ctx context.Context) (*Executi
 		return nil, errors.New("another Task Runtime owns execution; stop it before starting this server")
 	}
 	monitorCtx, cancel := context.WithCancel(ctx)
-	ownership.connection, ownership.cancel = connection, cancel
-	go r.monitorExecutionOwnership(monitorCtx, ownership)
+	monitorDone := make(chan struct{})
+	ownership.connection, ownership.cancel, ownership.monitorDone = connection, cancel, monitorDone
+	go func() {
+		defer close(monitorDone)
+		r.monitorExecutionOwnership(monitorCtx, ownership)
+	}()
 	return ownership, nil
 }
 
