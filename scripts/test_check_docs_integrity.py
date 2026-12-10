@@ -128,13 +128,16 @@ class DocsIntegrityTests(unittest.TestCase):
             "# Fields\n\n"
             "### target_type\n\n"
             "### `foo_bar`\n\n"
+            "### [`linked_code`](README.md)\n\n"
             "### _italic_ and **bold**\n",
         )
         anchors = extract_anchors((self.root / "docs/fields.md").read_text(encoding="utf-8"))
         self.assertIn("target_type", anchors)
         self.assertIn("foo_bar", anchors)
+        self.assertIn("linked_code", anchors)
         self.assertIn("italic-and-bold", anchors)
         self.assertNotIn("targettype", anchors)
+        self.assertNotIn("linked_codereadmemd", anchors)
 
         findings, _ = validate_offline_links(self.root, trees=("docs",), extra_docs=())
         self.assertEqual(len(findings), 1, msg=findings)

@@ -217,15 +217,16 @@ def extract_links(text: str) -> list[tuple[int, str]]:
 
 def _clean_heading_text(raw: str) -> str:
     """Strip Markdown formatting from a heading while preserving literal underscores and code-span contents."""
-    parts = re.split(r"(`[^`]+`)", raw)
+    # Strip image/link wrappers first so linked code headings like `[`foo_bar`](api.md)` keep `` `foo_bar` `` intact.
+    unlinked = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", raw)
+    unlinked = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", unlinked)
+    parts = re.split(r"(`[^`]+`)", unlinked)
     cleaned_parts: list[str] = []
     for part in parts:
         if len(part) >= 2 and part.startswith("`") and part.endswith("`"):
             cleaned_parts.append(part[1:-1])
             continue
-        segment = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", part)
-        segment = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", segment)
-        segment = re.sub(r"<[^>]+>", "", segment)
+        segment = re.sub(r"<[^>]+>", "", part)
         segment = re.sub(r"\*\*(.+?)\*\*", r"\1", segment)
         segment = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"\1", segment)
         segment = re.sub(r"\*(.+?)\*", r"\1", segment)
