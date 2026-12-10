@@ -60,6 +60,17 @@ class ComposeParseGateTests(unittest.TestCase):
         unregistered = discover_unregistered_compose_files(Path("."), targets=registry, files=tracked)
         self.assertEqual(unregistered, ["compose.extra.yml", "deployments/new-env/docker-compose.dev.yaml"])
 
+    def test_discovery_includes_untracked_compose_files_in_git_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)
+            (root / "compose.yml").write_text("services: {}\n", encoding="utf-8")
+            subprocess.run(["git", "add", "compose.yml"], cwd=root, check=True)
+            (root / "compose.extra.yml").write_text("services: {}\n", encoding="utf-8")
+            registry = (ComposeTarget("base", "production", ("compose.yml",), ()),)
+            unregistered = discover_unregistered_compose_files(root, targets=registry)
+        self.assertEqual(unregistered, ["compose.extra.yml"])
+
     def test_select_targets_rejects_unknown_name(self) -> None:
         with self.assertRaises(ValueError):
             select_targets(["does-not-exist"])

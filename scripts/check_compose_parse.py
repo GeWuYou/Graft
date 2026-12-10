@@ -129,15 +129,23 @@ def is_tracked_compose_file(relative_path: str) -> bool:
     return COMPOSE_FILENAME_RE.match(name) is not None
 
 
-def tracked_files(root: Path) -> list[str]:
-    result = subprocess.run(
+def repository_files(root: Path) -> list[str]:
+    """Return tracked and non-ignored untracked repository files so new Compose files cannot bypass discovery."""
+    tracked = subprocess.run(
         ["git", "-c", "core.quotePath=false", "ls-files"],
         cwd=root,
         check=True,
         capture_output=True,
         text=True,
     )
-    return [line for line in result.stdout.splitlines() if line]
+    untracked = subprocess.run(
+        ["git", "-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return sorted({line for line in tracked.stdout.splitlines() + untracked.stdout.splitlines() if line})
 
 
 def discover_unregistered_compose_files(
@@ -146,7 +154,7 @@ def discover_unregistered_compose_files(
     files: list[str] | None = None,
 ) -> list[str]:
     registered = {item for target in targets for item in target.files}
-    candidates = files if files is not None else tracked_files(root)
+    candidates = files if files is not None else repository_files(root)
     return sorted(
         path for path in candidates
         if is_tracked_compose_file(path) and path not in registered
