@@ -161,8 +161,55 @@ def parse_ignore_markers(rel_path: str, text: str) -> tuple[list[dict[str, Any]]
     return valid, errors
 
 
+JS_REGEX_PREFIX_KEYWORDS = frozenset({
+    "return", "case", "throw", "in", "of", "typeof", "void", "delete",
+    "new", "do", "else", "yield", "await",
+})
+
+
+def _can_start_js_regex(out: list[str]) -> bool:
+    """Return True when a `/` in JS/TS begins a regex literal rather than division."""
+    text = "".join(out).rstrip()
+    if not text:
+        return True
+    last = text[-1]
+    if last in "=(,[{!&|?:;~+-*%^<>":
+        return True
+    if last.isalnum() or last in "_$":
+        ident_match = re.search(r"([A-Za-z_$][A-Za-z0-9_$]*)$", text)
+        return ident_match is not None and ident_match.group(1) in JS_REGEX_PREFIX_KEYWORDS
+    return False
+
+
+def _consume_js_regex(raw: str, start: int) -> int | None:
+    """Consume a single-line JS/TS regex literal starting at `raw[start] == '/'`; return end index or None."""
+    n = len(raw)
+    i = start + 1
+    in_class = False
+    while i < n:
+        ch = raw[i]
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "[":
+            in_class = True
+            i += 1
+            continue
+        if ch == "]" and in_class:
+            in_class = False
+            i += 1
+            continue
+        if ch == "/" and not in_class:
+            i += 1
+            while i < n and raw[i].isalpha():
+                i += 1
+            return i
+        i += 1
+    return None
+
+
 def normalize_source_lines(text: str, family: str) -> list[tuple[int, str]]:
-    """Return `(line_no, normalized_code)` entries stripping comments while respecting string literals."""
+    """Return `(line_no, normalized_code)` entries stripping comments while respecting string and JS regex literals."""
     normalized: list[tuple[int, str]] = []
     in_block = False
     in_html = False
@@ -228,6 +275,12 @@ def normalize_source_lines(text: str, family: str) -> list[tuple[int, str]]:
                 continue
             if raw.startswith("//", i):
                 break
+            if family == "web" and ch == "/" and _can_start_js_regex(out):
+                regex_end = _consume_js_regex(raw, i)
+                if regex_end is not None:
+                    out.append(raw[i:regex_end])
+                    i = regex_end
+                    continue
             if ch in ('"', "'"):
                 in_quote = ch
                 out.append(ch)

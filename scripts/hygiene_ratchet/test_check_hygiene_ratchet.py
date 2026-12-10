@@ -106,6 +106,15 @@ class HygieneRatchetTests(unittest.TestCase):
         metrics = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=6)
         self.assertEqual(metrics["duplicate_lines"], {"server/modules/a/one.go": 9, "server/modules/b/two.go": 9})
 
+    def test_js_regex_backtick_does_not_treat_following_comments_as_code(self) -> None:
+        repeated_comments = "".join(f"// shared license or explanation line {i}\n" for i in range(10))
+        self.write("web/src/modules/a/one.ts", "const a = input.replace(/`/g, '');\n" + repeated_comments)
+        self.write("web/src/modules/b/two.ts", "const b = input.replace(/`/g, '-');\n" + repeated_comments)
+        files = ["web/src/modules/a/one.ts", "web/src/modules/b/two.ts"]
+        metrics = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=5)
+        self.assertEqual(metrics["duplicate_lines"], {})
+        self.assertEqual(metrics["duplicate_total_lines"], 0)
+
     def test_splitting_duplicate_block_reduces_count_and_passes_baseline(self) -> None:
         block = [f"const line_{i} = computeValue({i});" for i in range(15)]
         self.write("web/src/modules/a/first.ts", "\n".join(block) + "\n")
