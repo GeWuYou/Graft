@@ -9,7 +9,7 @@ Apply [root governance](../../../AGENTS.md) and reuse this task’s startup and 
 
 Use this skill when a change crosses `server` and `web`, changes an OpenAPI or shared contract, changes shared generated
 contracts, or changes semantics across an API client, query/composable, store, and view chain. It is a semantic review aid, not a
-replacement for `graft-boot`, domain-specific governance, code generation, or repository validation.
+replacement for root startup governance, domain-specific governance, code generation, or repository validation.
 
 ## Review Authority
 

@@ -28,15 +28,15 @@
 
 | 风险 | 权威细则与工作流 |
 | --- | --- |
-| 模块/DI/lifecycle/observability | [模块设计](../ai-plan/design/architecture/模块与依赖注入设计.md)、graft-server-module-scaffold |
-| Provider/Adapter/Integration/Agent/Runner/部署/conformance | [项目组织](../ai-plan/design/architecture/项目文件组织与扩展点设计.md)、[ADR-025](../ai-plan/design/decisions/ADR-025-provider-oriented-project-layout.md) |
-| 契约/DTO/HTTP/兼容 | [API 边界](../ai-plan/design/governance/backend/服务端API边界与兼容治理规范.md)、[契约](../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md) |
-| schema/migration/store | [表与迁移](../ai-plan/design/governance/backend/数据库表设计与迁移规范.md)、graft-table-design、graft-sql-migration |
-| query shape/count/分页/SQL/batch/timeout | [查询治理](../ai-plan/design/governance/backend/后端查询与数据库访问治理规范.md) |
-| 权限/actor/危险操作/审计 | [安全边界](../ai-plan/design/governance/backend/后端安全与信任边界治理规范.md) |
-| 行为测试/复杂度/Go 编码 | [测试与维护](../ai-plan/design/governance/backend/后端测试与可维护性治理规范.md) |
-| 注释/GoDoc/模块 README | [注释规范](../ai-plan/design/governance/ai/代码注释与模块文档规范.md)、graft-comment-governance |
-| 配置；共享资产 | [配置治理](../ai-plan/design/governance/platform/部署配置与运行时策略治理规范.md)；graft-shared-asset-reuse |
+| 模块/DI/lifecycle/observability | [模块设计](../engineering/design/architecture/模块与依赖注入设计.md)、graft-server-module-scaffold |
+| Provider/Adapter/Integration/Agent/Runner/部署/conformance | [项目组织](../engineering/design/architecture/项目文件组织与扩展点设计.md)、[ADR-025](../engineering/design/decisions/ADR-025-provider-oriented-project-layout.md) |
+| 契约/DTO/HTTP/兼容 | [API 边界](../engineering/design/governance/backend/服务端API边界与兼容治理规范.md)、[契约](../engineering/design/governance/platform/契约治理与魔法值治理规范.md) |
+| schema/migration/store | [表与迁移](../engineering/design/governance/backend/数据库表设计与迁移规范.md)、graft-table-design、graft-sql-migration |
+| query shape/count/分页/SQL/batch/timeout | [查询治理](../engineering/design/governance/backend/后端查询与数据库访问治理规范.md) |
+| 权限/actor/危险操作/审计 | [安全边界](../engineering/design/governance/backend/后端安全与信任边界治理规范.md) |
+| 行为测试/复杂度/Go 编码 | [测试与维护](../engineering/design/governance/backend/后端测试与可维护性治理规范.md) |
+| 注释/GoDoc/模块 README | [注释规范](../engineering/design/governance/ai/代码注释与模块文档规范.md)、graft-comment-governance |
+| 配置；共享资产 | [配置治理](../engineering/design/governance/platform/部署配置与运行时策略治理规范.md)；graft-shared-asset-reuse |
 
 ## 数据与安全
 

@@ -45,7 +45,7 @@ If the schema is absent, malformed, or does not provide a usable type, apply the
 
 ## 4. TDesign Evidence
 
-When changing a renderer, resolve new or uncertain TDesign API/DOM/version behavior using [the TDesign guidance](../../../ai-plan/design/governance/frontend/TDesign-MCP-辅助开发规范.md), with `framework=vue-next`. Reuse existing task evidence for unchanged known components. Query docs for API details, DOM for uncertain selectors or overrides, and changelog for version risk. Record material adoption decisions or missing evidence.
+When changing a renderer, resolve new or uncertain TDesign API/DOM/version behavior using [the TDesign guidance](../../../engineering/design/governance/frontend/TDesign-MCP-辅助开发规范.md), with `framework=vue-next`. Reuse existing task evidence for unchanged known components. Query docs for API details, DOM for uncertain selectors or overrides, and changelog for version risk. Record material adoption decisions or missing evidence.
 
 ## 5. Validation
 

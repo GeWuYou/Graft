@@ -99,16 +99,16 @@ bun run dev
 ## 文档
 
 - [定位与 Docker 可靠性评估](docs/graft-positioning-assessment.zh-CN.md) 记录 Arcane 对照、实际验证范围和功能收拢建议。
-- [项目设计](ai-plan/design/architecture/项目设计.md)：平台边界与模块化架构。
-- [模块与依赖注入设计](ai-plan/design/architecture/模块与依赖注入设计.md)：运行时组合方式。
-- [前端架构](ai-plan/design/architecture/前端架构设计.md)：Vue 管理壳和模块归属。
+- [项目设计](engineering/design/architecture/项目设计.md)：平台边界与模块化架构。
+- [模块与依赖注入设计](engineering/design/architecture/模块与依赖注入设计.md)：运行时组合方式。
+- [前端架构](engineering/design/architecture/前端架构设计.md)：Vue 管理壳和模块归属。
 - [OpenAPI 契约](openapi/openapi.yaml)：HTTP API 的权威描述。
 - [官方 Compose 迁移指南](docs/official-compose-migration.zh-CN.md)：受控升级需要满足的部署要求。
-- [MVP 实施计划](ai-plan/roadmap/MVP实施计划.md)：当前已批准的平台范围。
+- [MVP 实施计划](engineering/roadmap/MVP实施计划.md)：当前已批准的平台范围。
 
 ## 路线图
 
-Graft 当前专注于完善并稳固已有的应用、运行时、可观测性和平台闭环。后续工作记录在 [MVP 实施计划](ai-plan/roadmap/MVP实施计划.md) 中；本 README 只介绍仓库中已经具备的能力。
+Graft 当前专注于完善并稳固已有的应用、运行时、可观测性和平台闭环。后续工作记录在 [MVP 实施计划](engineering/roadmap/MVP实施计划.md) 中；本 README 只介绍仓库中已经具备的能力。
 
 开发验证阶段、定向检查与 workspace 任务图见[开发验证](docs/development/validation.md)。
 

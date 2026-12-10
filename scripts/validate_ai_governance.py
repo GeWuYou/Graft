@@ -19,14 +19,14 @@ from urllib.parse import unquote, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = REPO_ROOT / ".agents" / "skills"
-AI_TOOLING_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "ai" / "AI工具与MCP接入治理规范.md"
-CODEGRAPH_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "ai" / "CodeGraph-MCP-辅助开发规范.md"
-TDESIGN_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "frontend" / "TDesign-MCP-辅助开发规范.md"
+AI_TOOLING_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "ai" / "AI工具与MCP接入治理规范.md"
+CODEGRAPH_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "ai" / "CodeGraph-MCP-辅助开发规范.md"
+TDESIGN_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "frontend" / "TDesign-MCP-辅助开发规范.md"
 TOOLS_AI = REPO_ROOT / ".ai" / "environment" / "tools.ai.yaml"
 GITIGNORE = REPO_ROOT / ".gitignore"
 AGENTS = REPO_ROOT / "AGENTS.md"
-AI_PLAN_AGENTS = REPO_ROOT / "ai-plan" / "AGENTS.md"
-AI_TASK_TRACKING_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "ai" / "AI任务追踪与恢复设计.md"
+ENGINEERING_AGENTS = REPO_ROOT / "engineering" / "AGENTS.md"
+AI_TASK_TRACKING_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "ai" / "AI任务追踪与恢复设计.md"
 WEB_AGENTS = REPO_ROOT / "web" / "AGENTS.md"
 PR_REVIEW_SKILL = REPO_ROOT / ".agents" / "skills" / "graft-pr-review" / "SKILL.md"
 PR_REMEDIATION_SKILL = REPO_ROOT / ".agents" / "skills" / "graft-pr-remediation" / "SKILL.md"
@@ -36,11 +36,11 @@ WORKTREE_MANAGER_SKILL = REPO_ROOT / ".agents" / "skills" / "graft-worktree-mana
 PUSH_SKILL = REPO_ROOT / ".agents" / "skills" / "graft-push" / "SKILL.md"
 COMMIT_SKILL = REPO_ROOT / ".agents" / "skills" / "graft-commit" / "SKILL.md"
 SHARED_ASSET_VALIDATOR = REPO_ROOT / "scripts" / "validate_shared_asset_registries.py"
-BACKEND_QUERY_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "backend" / "后端查询与数据库访问治理规范.md"
-SERVER_API_GOVERNANCE_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "backend" / "服务端API边界与兼容治理规范.md"
-BACKEND_SECURITY_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "backend" / "后端安全与信任边界治理规范.md"
-BACKEND_TEST_MAINTAIN_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "backend" / "后端测试与可维护性治理规范.md"
-AI_CODE_REVIEW_DOC = REPO_ROOT / "ai-plan" / "design" / "governance" / "ai" / "AI代码生成与Review规范.md"
+BACKEND_QUERY_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "backend" / "后端查询与数据库访问治理规范.md"
+SERVER_API_GOVERNANCE_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "backend" / "服务端API边界与兼容治理规范.md"
+BACKEND_SECURITY_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "backend" / "后端安全与信任边界治理规范.md"
+BACKEND_TEST_MAINTAIN_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "backend" / "后端测试与可维护性治理规范.md"
+AI_CODE_REVIEW_DOC = REPO_ROOT / "engineering" / "design" / "governance" / "ai" / "AI代码生成与Review规范.md"
 SERVER_AGENTS = REPO_ROOT / "server" / "AGENTS.md"
 
 FRONTMATTER_RE = re.compile(r"\A---\n(?P<body>.*?)\n---\n", re.DOTALL)
@@ -71,7 +71,7 @@ FORBIDDEN_ACTIVE_SKILL_PATTERNS = (
 )
 HEADROOM_RTK_START = "<!-- headroom:rtk-instructions -->"
 HEADROOM_RTK_END = "<!-- /headroom:rtk-instructions -->"
-GOVERNED_GUIDANCE_PREFIXES = (".agents/", "plugins/", "ai-plan/", ".ai/")
+GOVERNED_GUIDANCE_PREFIXES = (".agents/", "plugins/", "engineering/", ".ai/")
 FORBIDDEN_PERSONAL_GUIDANCE_PATTERNS = (
     (
         "personal absolute tooling path",
@@ -211,6 +211,7 @@ def validate_gitignore() -> list[Finding]:
         ".ai/venv/",
         ".ai/ms-playwright/",
         ".ai/artifacts/browser/",
+        "ai-plan/",
     ):
         if pattern not in text:
             findings.append(Finding(GITIGNORE, f"missing ignored local AI artifact pattern {pattern!r}"))
@@ -274,8 +275,7 @@ def validate_ai_tooling_doc() -> list[Finding]:
         "headroom learn",
         ".ai/headroom/memory",
         ".ai/headroom/learn",
-        "graft-ai-plan-governance",
-        "ai-plan/public/**",
+        "engineering/**",
         "Codex `instructions.md`",
         "CLAUDE.md",
         "GEMINI.md",
@@ -476,6 +476,7 @@ def validate_no_private_config_tracked(tracked: set[str]) -> list[Finding]:
         ".ai/venv/",
         ".ai/ms-playwright/",
         ".ai/artifacts/browser/",
+        "ai-plan/",
     )
     for path in sorted(tracked):
         if path.startswith(forbidden_prefixes):
@@ -505,18 +506,18 @@ def validate_no_personal_skill_refs(tracked: set[str]) -> list[Finding]:
 
 
 # These byte limits implement ADR-028; they are project budgets, not a quality score.
-GUIDANCE_BUDGETS = {"AGENTS.md": 8192, "server/AGENTS.md": 8192, "web/AGENTS.md": 8192, "ai-plan/AGENTS.md": 4096}
+GUIDANCE_BUDGETS = {"AGENTS.md": 8192, "server/AGENTS.md": 8192, "web/AGENTS.md": 8192, "engineering/AGENTS.md": 4096}
 GUIDANCE_CHAINS = {
     "root": ("AGENTS.md",),
     "server": ("AGENTS.md", "server/AGENTS.md"),
     "web": ("AGENTS.md", "web/AGENTS.md"),
-    "docs/automation": ("AGENTS.md", "ai-plan/AGENTS.md"),
+    "docs/automation": ("AGENTS.md", "engineering/AGENTS.md"),
     "cross-boundary": ("AGENTS.md", "server/AGENTS.md", "web/AGENTS.md"),
-    "cross-boundary+docs": ("AGENTS.md", "server/AGENTS.md", "web/AGENTS.md", "ai-plan/AGENTS.md"),
+    "cross-boundary+docs": ("AGENTS.md", "server/AGENTS.md", "web/AGENTS.md", "engineering/AGENTS.md"),
 }
 PROJECT_INSTRUCTION_LIMIT = 32768
 REPOSITORY_PLUGIN_MANIFESTS = ("plugins/graft-frontend-vibe-toolchain/.codex-plugin/plugin.json",)
-DELIVERY_DOC = REPO_ROOT / "ai-plan/design/governance/ai/仓库协作与交付细则.md"
+DELIVERY_DOC = REPO_ROOT / "engineering/design/governance/ai/仓库协作与交付细则.md"
 ROOT_HEADINGS = (
     "Startup Governance", "Authority and Risk Routing", "Authorized Work", "Validation and Completion",
     "Git and Worktree Safety", "Delegation", "License and Text Hygiene",
@@ -731,7 +732,7 @@ def validate_guidance_owners() -> list[Finding]:
     for heading in ROOT_HEADINGS:
         if heading not in headings:
             findings.append(Finding(AGENTS, f"missing canonical governance section {heading!r}"))
-    for source in (AGENTS, SERVER_AGENTS, WEB_AGENTS, AI_PLAN_AGENTS):
+    for source in (AGENTS, SERVER_AGENTS, WEB_AGENTS, ENGINEERING_AGENTS):
         if not source.is_file():
             continue
         sections = re.split(r"(?m)^##\s+(.+?)\s*$", read_text(source))
@@ -740,17 +741,17 @@ def validate_guidance_owners() -> list[Finding]:
             meaningful = re.sub(r"(?m)^#{1,6}.*$", "", meaningful)
             if not meaningful.strip():
                 findings.append(Finding(source, f"guidance section {title!r} has no content"))
-    for owner in (SERVER_AGENTS, WEB_AGENTS, AI_PLAN_AGENTS, AI_TOOLING_DOC, AI_CODE_REVIEW_DOC,
+    for owner in (SERVER_AGENTS, WEB_AGENTS, ENGINEERING_AGENTS, AI_TOOLING_DOC, AI_CODE_REVIEW_DOC,
                   AI_TASK_TRACKING_DOC, DELIVERY_DOC):
         findings.extend(require_owner_reference(AGENTS, owner))
-    for source in (SERVER_AGENTS, WEB_AGENTS, AI_PLAN_AGENTS, DELIVERY_DOC):
+    for source in (SERVER_AGENTS, WEB_AGENTS, ENGINEERING_AGENTS, DELIVERY_DOC):
         findings.extend(require_owner_reference(source, AGENTS))
     for owner in (BACKEND_QUERY_DOC, SERVER_API_GOVERNANCE_DOC, BACKEND_SECURITY_DOC, BACKEND_TEST_MAINTAIN_DOC):
         findings.extend(require_owner_reference(SERVER_AGENTS, owner))
     findings.extend(require_owner_reference(WEB_AGENTS, TDESIGN_DOC))
     for skill in (COMMIT_SKILL, PUSH_SKILL, WORKTREE_MANAGER_SKILL):
         findings.extend(require_owner_reference(skill, DELIVERY_DOC, skill_references=True))
-    for source in (AGENTS, SERVER_AGENTS, WEB_AGENTS, AI_PLAN_AGENTS, DELIVERY_DOC):
+    for source in (AGENTS, SERVER_AGENTS, WEB_AGENTS, ENGINEERING_AGENTS, DELIVERY_DOC):
         if source.is_file():
             findings.extend(validate_markdown_references(source))
             if contains_headroom_rtk_injection(read_text(source)) or contains_project_rtk_prefix_rule(read_text(source)):
@@ -780,8 +781,7 @@ def validate_owned_helpers() -> list[Finding]:
         ".agents/skills/graft-worktree-manager/scripts/worktree_manager.py",
         ".agents/skills/graft-worktree-manager/scripts/test_worktree_manager.py",
         ".agents/skills/graft-pr-review/scripts/test_fetch_current_pr_review.py",
-        "scripts/validate_sql_migrations.py", "scripts/validate_ai_plan_structure.py",
-        "scripts/validate_loop_controller_contract.py", "scripts/run_skill_tests.py",
+        "scripts/validate_sql_migrations.py", "scripts/run_skill_tests.py",
         ".ai/registries/web-shared-assets.yaml", ".ai/registries/server-shared-assets.yaml",
         ".ai/registries/cross-boundary-assets.yaml",
     ):

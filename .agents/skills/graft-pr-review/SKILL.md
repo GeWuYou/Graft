@@ -51,8 +51,8 @@ helper flags, JSON sections, dry runs, replies, or ledger validation.
 
 When explicit local-remediation authority exists:
 
-1. Fix every verified `actionable-local` finding in the authorized scope. Route an `actionable-large` finding through
-   a justified `graft-multi-agent-batch`, `graft-multi-agent-loop`, or report it as `blocked`; never relabel size as
+1. Fix every verified `actionable-local` finding in the authorized scope. Delegate an `actionable-large` finding
+   according to root `AGENTS.md` Delegation or report it as `blocked`; never relabel size as
    `stale` or `noise`.
 2. Use `graft-validation-runner` for any changed code. Focused checks are supplemental; completion still requires the
    full backend/web entrypoint selected by repository governance.

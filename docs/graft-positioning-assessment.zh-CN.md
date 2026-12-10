@@ -6,9 +6,8 @@
 
 用户于 2026-11-15 批准单机 Docker/Compose 优先、后续容器化建站的演进方案。
 工程治理与本机执行迁移覆盖 Build 和平台自更新，决策见
-[ADR-029](../ai-plan/design/decisions/ADR-029-local-application-operations.md)，
-阶段与实际进度分别见[路线](../ai-plan/roadmap/MVP实施计划.md)和
-[主题归档](../ai-plan/public/archive/containerized-platform-governance/README.md)。
+[ADR-029](../engineering/design/decisions/ADR-029-local-application-operations.md)，
+阶段与实际进度见[路线](../engineering/roadmap/MVP实施计划.md)（历史归档留存于 Git 历史）。
 以下隔离复验是所列历史源码的运行证据，新执行边界的验收另行绑定交付 revision。
 
 ## 当前判断
@@ -68,7 +67,7 @@ Git blame 显示，严格的完整身份比较在 `fb0d29a14c` 的 2026-08-21 Ap
 
 ### “读取在线”与“能够执行”由不同路径证明
 
-后端通过本地 Unix socket 获取容器清单、日志和运行目标事实。写操作需要 Task 外部执行租约、有效 Agent generation、capability、交付与 mTLS，再由 Agent 的 Moby/Compose 提供方执行。因而清单可读只证明后端的 Docker 连接可用。Agent 未交付、离线、配置路径错误或能力未激活时，操作仍可能在另一个边界失败。根 Compose 同时保留后端与 Agent 的 socket，迁移还留有显式的读取路径。这些均为当前源码事实，具体现场故障需要绑定其请求与 Task 结果。[读取入口](../server/modules/container/docker_runtime.go)、[容器 Task](../server/modules/container/task_lifecycle.go)、[Agent 执行边界](../ai-plan/design/decisions/ADR-026-docker-runtime-agent-execution-boundary.md)
+后端通过本地 Unix socket 获取容器清单、日志和运行目标事实。写操作需要 Task 外部执行租约、有效 Agent generation、capability、交付与 mTLS，再由 Agent 的 Moby/Compose 提供方执行。因而清单可读只证明后端的 Docker 连接可用。Agent 未交付、离线、配置路径错误或能力未激活时，操作仍可能在另一个边界失败。根 Compose 同时保留后端与 Agent 的 socket，迁移还留有显式的读取路径。这些均为当前源码事实，具体现场故障需要绑定其请求与 Task 结果。[读取入口](../server/modules/container/docker_runtime.go)、[容器 Task](../server/modules/container/task_lifecycle.go)、[Agent 执行边界](../engineering/design/decisions/ADR-026-docker-runtime-agent-execution-boundary.md)
 
 ### 快速启动的默认配置缺少 Agent 激活闭环
 
@@ -82,7 +81,7 @@ Git blame 显示，严格的完整身份比较在 `fb0d29a14c` 的 2026-08-21 Ap
 
 ### 提供方诊断信息在返回路径上被压缩
 
-Agent 的 `loadComposeProject` 将 SDK stdout/stderr 设为 `io.Discard`，多数提供方错误被映射到 `provider_operation_failed`。ADR-026 限制原始 provider stderr 进入 Task 日志与 receipt，目的是保护凭据、路径与边界。当前设计同时压缩了运维人员区分配置解析、拉取、挂载和启动错误所需的信息。建议补充有界的结构化失败阶段、稳定诊断码和受控脱敏详情，并提供与 Task 关联的诊断入口。该建议需要独立契约设计与隐私测试。[提供方实现](../server/agents/docker-runtime-agent/internal/provider.go)、[外部执行决策](../ai-plan/design/decisions/ADR-026-docker-runtime-agent-execution-boundary.md)
+Agent 的 `loadComposeProject` 将 SDK stdout/stderr 设为 `io.Discard`，多数提供方错误被映射到 `provider_operation_failed`。ADR-026 限制原始 provider stderr 进入 Task 日志与 receipt，目的是保护凭据、路径与边界。当前设计同时压缩了运维人员区分配置解析、拉取、挂载和启动错误所需的信息。建议补充有界的结构化失败阶段、稳定诊断码和受控脱敏详情，并提供与 Task 关联的诊断入口。该建议需要独立契约设计与隐私测试。[提供方实现](../server/agents/docker-runtime-agent/internal/provider.go)、[外部执行决策](../engineering/design/decisions/ADR-026-docker-runtime-agent-execution-boundary.md)
 
 ### 既有 fixture 的通过范围有限
 

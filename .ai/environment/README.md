@@ -75,7 +75,7 @@ Headroom memory / learn may be tested only as controlled local output under igno
 .ai/headroom/learn/
 ```
 
-Memory output does not replace `ai-plan/public/**`. Learn output is candidate material only and must be reviewed before
+Memory output does not replace `engineering/**` or repository source truth. Learn output is candidate material only and must be reviewed before
 it is migrated through the normal Graft lessons or governance path. Headroom / RTK must not automatically write root
 `AGENTS.md`, subdomain `AGENTS.md`, user-level Codex instructions, `CLAUDE.md`, `GEMINI.md`, or Codex `instructions.md`.
 

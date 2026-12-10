@@ -237,12 +237,11 @@ def make_plan(
         checks.append(Check("python-tests", [sys.executable, "-B", "-m", "unittest", *sorted(python_tests)]))
     if node_tests:
         checks.append(Check("node-tests", ["node", "--test", *sorted(node_tests)]))
-    if any(name.startswith(("ai-plan/", ".agents/")) or name.endswith("AGENTS.md") for name in names):
+    if any(name.startswith(("engineering/", "ai-plan/", ".agents/")) or name.endswith("AGENTS.md") for name in names):
         checks.append(Check("governance", [sys.executable, "-B", "scripts/validate_ai_governance.py"]))
-        checks.append(Check("recovery-structure", [sys.executable, "-B", "scripts/validate_ai_plan_structure.py"]))
         for name in names:
-            if name.startswith(("ai-plan/", ".agents/")) or name.endswith("AGENTS.md"):
-                coverage[name].extend(["governance", "recovery-structure"])
+            if name.startswith(("engineering/", "ai-plan/", ".agents/")) or name.endswith("AGENTS.md"):
+                coverage[name].append("governance")
     if any(name.endswith((".yml", ".yaml")) and name.startswith(".github/") for name in names):
         github_yamls = [name for name in names if name.startswith(".github/")
                         and name.endswith((".yml", ".yaml")) and (root / name).is_file()]

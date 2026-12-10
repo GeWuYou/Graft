@@ -1,6 +1,6 @@
 # Graft Responsive Manifest
 
-本文件是开发者使用的响应式接入清单，运行时设计真值见 [Graft 响应式架构治理规范](../../ai-plan/design/governance/frontend/Graft响应式架构治理规范.md)。它不替代 `web/AGENTS.md`、设计规范或主题恢复材料。
+本文件是开发者使用的响应式接入清单，运行时设计真值见 [Graft 响应式架构治理规范](../../engineering/design/governance/frontend/Graft响应式架构治理规范.md)。它不替代 `web/AGENTS.md`、设计规范或主题恢复材料。
 
 ## 新页面必做
 

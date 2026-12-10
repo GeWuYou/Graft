@@ -71,7 +71,7 @@ class CiImpactTests(unittest.TestCase):
         self.assertIn("compose", selection["suite_groups"])
 
     def test_governance_change_selects_governance_jobs(self):
-        selection = select_jobs(["ai-plan/public/README.md", "docs/development/validation.md"])
+        selection = select_jobs(["engineering/README.md", "docs/development/validation.md"])
         self.assertEqual(selection["mode"], "subset")
         self.assertIn("ai-governance-check", selection["jobs"])
         self.assertNotIn("server-lint", selection["jobs"])
