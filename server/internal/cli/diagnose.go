@@ -152,6 +152,13 @@ func executeDiagnosticSpec(ctx context.Context, spec DiagnosticCheckSpec) Diagno
 	if strings.TrimSpace(result.Name) == "" {
 		result.Name = spec.Name
 	}
+	if err := ctx.Err(); err != nil {
+		return DiagnosticCheckResult{
+			Name:    result.Name,
+			Status:  DiagnosticCheckIncomplete,
+			Summary: fmt.Sprintf("context ended during check execution: %v", err),
+		}
+	}
 	return result
 }
 

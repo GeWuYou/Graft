@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -66,10 +65,19 @@ func newDiagnosePreflightCommand() *cobra.Command {
 
 func runDiagnosePreflight(cmd *cobra.Command, opts diagnosePreflightOptions) error {
 	if opts.format != "text" && opts.format != "json" {
-		return fmt.Errorf("unsupported diagnostic report format %q: expected text or json", opts.format)
+		return &DiagnosticExitError{
+			code:    diagnosticIncompleteExitCode,
+			message: fmt.Sprintf("unsupported diagnostic report format %q: expected text or json", opts.format),
+		}
 	}
 	if !opts.hasExplicitInput() {
-		return errors.New("explicit configuration input is required: pass --env-file, --compose-file, --set, or --allow-process-env")
+		return &DiagnosticExitError{
+			code:    diagnosticIncompleteExitCode,
+			message: "explicit configuration input is required: pass --env-file, --compose-file, --set, or --allow-process-env",
+		}
+	}
+	if err := validateExplicitSetOverrides(opts.set); err != nil {
+		return err
 	}
 
 	input := DiagnosticInputSummary{
@@ -179,8 +187,21 @@ func runConfigContractDiagnostic(opts diagnosePreflightOptions) DiagnosticCheckR
 	return DiagnosticCheckResult{
 		Name:    "config-contract",
 		Status:  DiagnosticCheckIncomplete,
-		Summary: fmt.Sprintf("configuration evaluation could not complete: %v", err),
+		Summary: "configuration evaluation could not complete due to unreadable or malformed input",
 	}
+}
+
+func validateExplicitSetOverrides(overrides []string) error {
+	for index, entry := range overrides {
+		key, _, hasSeparator := strings.Cut(entry, "=")
+		if !hasSeparator || strings.TrimSpace(key) == "" {
+			return &DiagnosticExitError{
+				code:    diagnosticIncompleteExitCode,
+				message: fmt.Sprintf("invalid --set override at index %d: expected KEY=VALUE with non-empty key", index),
+			}
+		}
+	}
+	return nil
 }
 
 func verifyReadableRegularFile(path string) error {
@@ -188,8 +209,8 @@ func verifyReadableRegularFile(path string) error {
 	if err != nil {
 		return err
 	}
-	if info.IsDir() {
-		return fmt.Errorf("%s is a directory", path)
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", path)
 	}
 	// #nosec G304 -- 路径仅由运维通过显式 CLI 参数传入，用于只读可读性检查。
 	handle, err := os.Open(path)

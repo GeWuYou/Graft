@@ -35,16 +35,42 @@ func TestDiagnosePreflightRequiresExplicitInput(t *testing.T) {
 	command.SetOut(&output)
 	command.SetErr(&output)
 	command.SetArgs([]string{"diagnose", "preflight"})
-	if err := command.Execute(); err == nil {
+	err := command.Execute()
+	if err == nil {
 		t.Fatal("expected bare diagnose preflight without explicit inputs to fail")
 	}
+	assertDiagnosticExitCode(t, err, diagnosticIncompleteExitCode)
 }
 
 func TestDiagnosePreflightRejectsUnsupportedFormat(t *testing.T) {
 	command := NewRootCommand()
+	var output bytes.Buffer
+	command.SetOut(&output)
+	command.SetErr(&output)
 	command.SetArgs([]string{"diagnose", "preflight", "--allow-process-env", "--format", "yaml"})
-	if err := command.Execute(); err == nil {
+	err := command.Execute()
+	if err == nil {
 		t.Fatal("expected unsupported format to fail")
+	}
+	assertDiagnosticExitCode(t, err, diagnosticIncompleteExitCode)
+}
+
+func TestDiagnosePreflightRejectsMalformedSetWithoutLeakingSecret(t *testing.T) {
+	secret := "private-token-must-never-leak-on-malformed-set"
+	command := NewRootCommand()
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	command.SetOut(&stdout)
+	command.SetErr(&stderr)
+	command.SetArgs([]string{"diagnose", "preflight", "--set", "=" + secret, "--format", "json"})
+	err := command.Execute()
+	if err == nil {
+		t.Fatal("expected malformed --set override to fail")
+	}
+	assertDiagnosticExitCode(t, err, diagnosticIncompleteExitCode)
+	combined := err.Error() + "\n" + stdout.String() + "\n" + stderr.String()
+	if strings.Contains(combined, secret) {
+		t.Fatalf("malformed --set error leaked raw secret:\n%s", combined)
 	}
 }
 
@@ -143,6 +169,33 @@ func TestRunReadOnlyDiagnosticsMarksCanceledAndEmptyScansIncomplete(t *testing.T
 		t.Fatalf("expected canceled second check to mark scan incomplete, got %+v", report.Completeness)
 	}
 	assertDiagnosticExitCode(t, DiagnosticReportExitError(report), diagnosticIncompleteExitCode)
+
+	singleCtx, cancelSingle := context.WithCancel(context.Background())
+	singleReport := RunReadOnlyDiagnostics(singleCtx, "graft diagnose test", DiagnosticInputSummary{}, []DiagnosticCheckSpec{
+		{
+			Name: "only",
+			Run: func(_ context.Context) DiagnosticCheckResult {
+				cancelSingle()
+				return DiagnosticCheckResult{Name: "only", Status: DiagnosticCheckPassed, Summary: "ok"}
+			},
+		},
+	})
+	if singleReport.Completeness.Complete || singleReport.Status != DiagnosticStatusIncomplete {
+		t.Fatalf("expected cancellation during sole check to mark scan incomplete, got %+v", singleReport)
+	}
+	assertDiagnosticExitCode(t, DiagnosticReportExitError(singleReport), diagnosticIncompleteExitCode)
+}
+
+func TestVerifyReadableRegularFileRejectsNonRegularTargets(t *testing.T) {
+	dir := t.TempDir()
+	if err := verifyReadableRegularFile(dir); err == nil {
+		t.Fatal("expected directory to be rejected as non-regular file")
+	}
+	if runtime.GOOS != "windows" {
+		if err := verifyReadableRegularFile("/dev/null"); err == nil {
+			t.Fatal("expected device file /dev/null to be rejected as non-regular file")
+		}
+	}
 }
 
 func TestDiagnosePreflightHasNoWriteSideEffects(t *testing.T) {
