@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+import socket
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 from urllib import error as urlerror
+from urllib import request as urlrequest
 
 from scripts.check_docs_integrity import (
+    _SafeRedirectHandler,
     _probe_single_url,
+    _validate_public_url,
     collect_external_urls,
     extract_anchors,
     extract_links,
@@ -110,6 +114,33 @@ class DocsIntegrityTests(unittest.TestCase):
         kinds = {item.kind for item in findings}
         self.assertEqual(kinds, {"broken-link", "broken-anchor", "link-escape"})
 
+    def test_underscore_headings_and_nested_linked_images(self) -> None:
+        self.write(
+            "docs/README.md",
+            "# Docs\n\n"
+            "- [Fields](fields.md#target_type)\n"
+            "- [CodeField](fields.md#foo_bar)\n"
+            "- [Formatted](fields.md#italic-and-bold)\n"
+            "[![Preview](missing.png)](fields.md)\n",
+        )
+        self.write(
+            "docs/fields.md",
+            "# Fields\n\n"
+            "### target_type\n\n"
+            "### `foo_bar`\n\n"
+            "### _italic_ and **bold**\n",
+        )
+        anchors = extract_anchors((self.root / "docs/fields.md").read_text(encoding="utf-8"))
+        self.assertIn("target_type", anchors)
+        self.assertIn("foo_bar", anchors)
+        self.assertIn("italic-and-bold", anchors)
+        self.assertNotIn("targettype", anchors)
+
+        findings, _ = validate_offline_links(self.root, trees=("docs",), extra_docs=())
+        self.assertEqual(len(findings), 1, msg=findings)
+        self.assertEqual(findings[0].kind, "broken-link")
+        self.assertIn("missing.png", findings[0].message)
+
     def test_symlink_escape_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as outside_dir:
             outside = Path(outside_dir)
@@ -153,21 +184,45 @@ class DocsIntegrityTests(unittest.TestCase):
     def test_probe_single_url_falls_back_from_head_405_to_get(self) -> None:
         methods: list[str] = []
 
-        def fake_urlopen(req, timeout=15.0):
-            methods.append(req.get_method())
-            if req.get_method() == "HEAD":
-                raise urlerror.HTTPError(req.full_url, 405, "Method Not Allowed", {}, None)
-            resp = MagicMock()
-            resp.status = 200
-            resp.__enter__.return_value = resp
-            resp.__exit__.return_value = False
-            return resp
+        class FakeOpener:
+            def open(self, req, timeout=15.0):
+                methods.append(req.get_method())
+                if req.get_method() == "HEAD":
+                    raise urlerror.HTTPError(req.full_url, 405, "Method Not Allowed", {}, None)
+                resp = MagicMock()
+                resp.status = 200
+                resp.__enter__.return_value = resp
+                resp.__exit__.return_value = False
+                return resp
 
-        with patch("scripts.check_docs_integrity.urlrequest.urlopen", side_effect=fake_urlopen):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        with patch("scripts.check_docs_integrity.socket.getaddrinfo", return_value=public_addr), patch(
+            "scripts.check_docs_integrity.urlrequest.build_opener", return_value=FakeOpener()
+        ):
             result = _probe_single_url("https://github.com/GeWuYou/Graft", timeout=5.0, retries=0)
         self.assertTrue(result["ok"])
         self.assertEqual(result["status"], 200)
         self.assertEqual(methods, ["HEAD", "GET"])
+
+    def test_external_patrol_blocks_private_dns_and_private_redirects(self) -> None:
+        private_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 443))]
+        with patch("scripts.check_docs_integrity.socket.getaddrinfo", return_value=private_addr):
+            with self.assertRaisesRegex(ValueError, "blocked non-public resolved address"):
+                _validate_public_url("https://internal.public-looking.org/docs")
+            result = _probe_single_url("https://internal.public-looking.org/docs", timeout=5.0, retries=0)
+        self.assertFalse(result["ok"])
+        self.assertIn("blocked non-public", result["error"])
+
+        handler = _SafeRedirectHandler()
+        req = urlrequest.Request("https://github.com/GeWuYou/Graft", method="HEAD")
+        with self.assertRaisesRegex(ValueError, "blocked non-public"):
+            handler.redirect_request(req, None, 302, "Found", {}, "http://127.0.0.1:8080/internal")
+        with patch(
+            "scripts.check_docs_integrity.socket.getaddrinfo",
+            return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 80))],
+        ):
+            with self.assertRaisesRegex(ValueError, "blocked non-public resolved address"):
+                handler.redirect_request(req, None, 302, "Found", {}, "http://metadata.redirect.org/latest")
 
 
 if __name__ == "__main__":

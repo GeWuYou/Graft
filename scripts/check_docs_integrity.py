@@ -22,6 +22,7 @@ import ipaddress
 import json
 from pathlib import Path, PurePosixPath
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -119,6 +120,77 @@ def _split_markdown_destination(raw: str) -> str:
     return parts[0].strip()
 
 
+def _extract_inline_markdown_links(line: str, line_no: int) -> list[tuple[int, str]]:
+    """Extract inline Markdown link/image destinations, including nested images inside link labels."""
+    found: list[tuple[int, str]] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if line[i] == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if line[i] != "[":
+            i += 1
+            continue
+        depth = 1
+        j = i + 1
+        while j < n and depth > 0:
+            if line[j] == "\\" and j + 1 < n:
+                j += 2
+                continue
+            if line[j] == "[":
+                depth += 1
+            elif line[j] == "]":
+                depth -= 1
+            j += 1
+        if depth != 0 or j >= n or line[j] != "(":
+            i += 1
+            continue
+
+        label_inner = line[i + 1 : j - 1]
+        if "[" in label_inner and "](" in label_inner:
+            found.extend(_extract_inline_markdown_links(label_inner, line_no))
+
+        k = j + 1
+        while k < n and line[k] in " \t":
+            k += 1
+        if k < n and line[k] == "<":
+            end_angle = line.find(">", k + 1)
+            if end_angle == -1:
+                i = j + 1
+                continue
+            close_paren = line.find(")", end_angle + 1)
+            if close_paren == -1:
+                i = j + 1
+                continue
+            dest = line[k + 1 : end_angle].strip()
+            if dest:
+                found.append((line_no, dest))
+            i = close_paren + 1
+            continue
+
+        paren_depth = 1
+        k = j + 1
+        while k < n and paren_depth > 0:
+            if line[k] == "\\" and k + 1 < n:
+                k += 2
+                continue
+            if line[k] == "(":
+                paren_depth += 1
+            elif line[k] == ")":
+                paren_depth -= 1
+            k += 1
+        if paren_depth == 0:
+            inner = line[j + 1 : k - 1]
+            dest = _split_markdown_destination(inner)
+            if dest:
+                found.append((line_no, dest))
+            i = k
+        else:
+            i = j + 1
+    return found
+
+
 def extract_links(text: str) -> list[tuple[int, str]]:
     """Extract `(line_no, raw_target)` from Markdown links, images, reference defs, and HTML href/src."""
     cleaned = strip_fenced_code_blocks(text)
@@ -138,80 +210,29 @@ def extract_links(text: str) -> list[tuple[int, str]]:
             if dest:
                 results.append((line_no, dest))
 
-        i = 0
-        n = len(line)
-        while i < n:
-            if line[i] == "\\" and i + 1 < n:
-                i += 2
-                continue
-            if line[i] != "[":
-                i += 1
-                continue
-            # Find matching closing `]` on the same line.
-            depth = 1
-            j = i + 1
-            while j < n and depth > 0:
-                if line[j] == "\\" and j + 1 < n:
-                    j += 2
-                    continue
-                if line[j] == "[":
-                    depth += 1
-                elif line[j] == "]":
-                    depth -= 1
-                j += 1
-            if depth != 0 or j >= n or line[j] != "(":
-                i += 1
-                continue
-
-            # Parse destination inside `(...)`, handling `<...>` and balanced inner parens.
-            k = j + 1
-            while k < n and line[k] in " \t":
-                k += 1
-            if k < n and line[k] == "<":
-                end_angle = line.find(">", k + 1)
-                if end_angle == -1:
-                    i = j + 1
-                    continue
-                close_paren = line.find(")", end_angle + 1)
-                if close_paren == -1:
-                    i = j + 1
-                    continue
-                dest = line[k + 1 : end_angle].strip()
-                if dest:
-                    results.append((line_no, dest))
-                i = close_paren + 1
-                continue
-
-            paren_depth = 1
-            k = j + 1
-            while k < n and paren_depth > 0:
-                if line[k] == "\\" and k + 1 < n:
-                    k += 2
-                    continue
-                if line[k] == "(":
-                    paren_depth += 1
-                elif line[k] == ")":
-                    paren_depth -= 1
-                k += 1
-            if paren_depth == 0:
-                inner = line[j + 1 : k - 1]
-                dest = _split_markdown_destination(inner)
-                if dest:
-                    results.append((line_no, dest))
-                i = k
-            else:
-                i = j + 1
+        results.extend(_extract_inline_markdown_links(line, line_no))
 
     return results
 
 
 def _clean_heading_text(raw: str) -> str:
-    text = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", raw)
-    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    text = re.sub(r"`([^`]+)`", r"\1", text)
-    text = re.sub(r"<[^>]+>", "", text)
-    text = re.sub(r"[*_~]", "", text)
-    return text.strip()
+    """Strip Markdown formatting from a heading while preserving literal underscores and code-span contents."""
+    parts = re.split(r"(`[^`]+`)", raw)
+    cleaned_parts: list[str] = []
+    for part in parts:
+        if len(part) >= 2 and part.startswith("`") and part.endswith("`"):
+            cleaned_parts.append(part[1:-1])
+            continue
+        segment = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", part)
+        segment = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", segment)
+        segment = re.sub(r"<[^>]+>", "", segment)
+        segment = re.sub(r"\*\*(.+?)\*\*", r"\1", segment)
+        segment = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"\1", segment)
+        segment = re.sub(r"\*(.+?)\*", r"\1", segment)
+        segment = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", segment)
+        segment = re.sub(r"~~(.+?)~~", r"\1", segment)
+        cleaned_parts.append(segment)
+    return "".join(cleaned_parts).strip()
 
 
 def extract_anchors(text: str) -> set[str]:
@@ -475,13 +496,60 @@ def collect_external_urls(
     return {url: sorted(refs) for url, refs in sorted(urls.items())}
 
 
+def _is_non_public_ip(host: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return (
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_reserved
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_unspecified
+    )
+
+
+def _validate_public_url(url: str) -> None:
+    """Reject non-public hostnames, private/loopback/link-local IPs, and DNS resolutions to private addresses."""
+    if should_skip_external_url(url):
+        raise ValueError(f"blocked non-public external URL: {url}")
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ValueError(f"DNS resolution failed for {host}: {exc}") from exc
+    if not infos:
+        raise ValueError(f"DNS resolution returned no addresses for {host}")
+    for info in infos:
+        ip_str = info[4][0].split("%", 1)[0]
+        if _is_non_public_ip(ip_str):
+            raise ValueError(f"blocked non-public resolved address {ip_str} for {host}")
+
+
+class _SafeRedirectHandler(urlrequest.HTTPRedirectHandler):
+    """Verify every HTTP redirect destination resolves only to public addresses before connecting."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _probe_single_url(url: str, timeout: float = 15.0, retries: int = 1) -> dict[str, Any]:
     headers = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+    opener = urlrequest.build_opener(_SafeRedirectHandler)
 
     def attempt(method: str) -> tuple[int | None, str | None]:
+        try:
+            _validate_public_url(url)
+        except ValueError as exc:
+            return None, str(exc)
         req = urlrequest.Request(url, headers=headers, method=method)
         try:
-            with urlrequest.urlopen(req, timeout=timeout) as resp:
+            with opener.open(req, timeout=timeout) as resp:
                 return int(resp.status), None
         except urlerror.HTTPError as exc:
             return int(exc.code), str(exc.reason)
@@ -497,6 +565,8 @@ def _probe_single_url(url: str, timeout: float = 15.0, retries: int = 1) -> dict
         last_status, last_error = status, err
         if status is not None and 200 <= status < 400:
             return {"url": url, "status": status, "ok": True, "error": None}
+        if status is None and last_error and last_error.startswith("blocked non-public"):
+            break
         if status is not None and status < 500 and status != 429:
             break
         if try_idx < retries:
