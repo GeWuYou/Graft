@@ -34,11 +34,11 @@ Levels describe governance destination, not severity.
 
 - `L1`
   - lesson only
-  - record the experience in `ai-plan/lessons/*`
+  - record the experience in `engineering/lessons/*`
 - `L2`
   - reusable pattern
-  - record in `ai-plan/lessons/*`
-  - update `ai-plan/design/*` when the lesson maps to a page pattern, component pattern, interface pattern, or architecture pattern
+  - record in `engineering/lessons/*`
+  - update `engineering/design/*` when the lesson maps to a page pattern, component pattern, interface pattern, or architecture pattern
 - `L3`
   - promoted hard rule
   - the detailed explanation must already exist in lesson/design material
@@ -71,7 +71,7 @@ Promote a lesson into the correct [AGENTS.md](../../../AGENTS.md) only when all 
 1. the rule applies across multiple tasks, pages, modules, or long-running workflows
 2. the rule is actionable and verifiable, not just aesthetic preference
 3. the rule can be written briefly as a hard constraint
-4. detailed explanation already exists in `ai-plan/lessons/*` or `ai-plan/design/*`
+4. detailed explanation already exists in `engineering/lessons/*` or `engineering/design/*`
 5. the rule does not conflict with existing [AGENTS.md](../../../AGENTS.md)
 6. ownership is clear: root, `web`, `server`, or another local governance file
 7. violating the rule would predictably cause quality regressions or repeat rework
@@ -89,17 +89,17 @@ Route captured experience by ownership:
 
 - `.agents/skills/graft-lessons-learned/SKILL.md`
   - process and thresholds
-- [ai-plan/lessons/index.md](../../../ai-plan/lessons/index.md)
+- [engineering/lessons/index.md](../../../engineering/lessons/index.md)
   - first-entry index
-- [ai-plan/lessons/web-ui.md](../../../ai-plan/lessons/web-ui.md)
+- [engineering/lessons/web-ui.md](../../../engineering/lessons/web-ui.md)
   - TDesign, layout, empty states, tables, forms, drawers, detail panels, theme compatibility
-- [ai-plan/lessons/backend.md](../../../ai-plan/lessons/backend.md)
+- [engineering/lessons/backend.md](../../../engineering/lessons/backend.md)
   - plugin boundaries, contracts, Ent, migrations, error handling, backend validation
-- [ai-plan/lessons/governance.md](../../../ai-plan/lessons/governance.md)
+- [engineering/lessons/governance.md](../../../engineering/lessons/governance.md)
   - closeout, validation, commit, multi-worktree, AI collaboration, documentation governance
-- [ai-plan/lessons/deprecated.md](../../../ai-plan/lessons/deprecated.md)
+- [engineering/lessons/deprecated.md](../../../engineering/lessons/deprecated.md)
   - superseded and deprecated lessons
-- `ai-plan/design/*`
+- `engineering/design/*`
   - only when the lesson becomes a reusable design or architecture pattern
 - [web/AGENTS.md](../../../web/AGENTS.md), [server/AGENTS.md](../../../server/AGENTS.md), root [AGENTS.md](../../../AGENTS.md)
   - only for `L3` hard rules
@@ -110,7 +110,7 @@ Read [the entry format](references/lesson-format.md) only when writing or updati
 
 ## 9. Index Maintenance
 
-[ai-plan/lessons/index.md](../../../ai-plan/lessons/index.md) is the first lookup entry for future tasks.
+[engineering/lessons/index.md](../../../engineering/lessons/index.md) is the first lookup entry for future tasks.
 
 Maintain these sections:
 
@@ -135,7 +135,7 @@ When the task exposes a reusable correction, use this `Experience Capture Check`
 5. should the result be `add`, `update`, `merge`, `promote`, or `none`?
 6. should a design document also be updated?
 7. does the lesson meet [AGENTS.md](../../../AGENTS.md) promotion threshold?
-8. was [ai-plan/lessons/index.md](../../../ai-plan/lessons/index.md) updated?
+8. was [engineering/lessons/index.md](../../../engineering/lessons/index.md) updated?
 9. does closeout explicitly report the experience-capture result?
 
 Closeout must include:
@@ -151,7 +151,7 @@ Experience capture:
 
 ## 11. Deduplication Rules
 
-- search [ai-plan/lessons/index.md](../../../ai-plan/lessons/index.md) first
+- search [engineering/lessons/index.md](../../../engineering/lessons/index.md) first
 - search the category file next
 - if an existing lesson already covers the pattern, update it instead of creating a near-duplicate
 - if multiple narrow lessons are accumulating around one pattern, consolidate them into a broader lesson or design pattern
@@ -159,7 +159,7 @@ Experience capture:
 ## 12. Deprecation Rules
 
 - mark old entries `superseded` when a newer lesson replaces them
-- move obsolete or no-longer-valid guidance into [ai-plan/lessons/deprecated.md](../../../ai-plan/lessons/deprecated.md)
+- move obsolete or no-longer-valid guidance into [engineering/lessons/deprecated.md](../../../engineering/lessons/deprecated.md)
 - preserve replacement links in both the lesson body and the index
 
 ## 13. Anti-Bloat Rules

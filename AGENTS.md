@@ -17,14 +17,15 @@ Every task turn starts `unbooted`. Before edits, validation conclusions, delegat
    tools; refresh inventory through its owner script, never hand-edit or invent dependencies.
 3. Discover the canonical owner and whether the symptom is downstream drift. Classify `server`, `web`,
    `cross-boundary` or `docs/automation`; read [server/AGENTS.md](server/AGENTS.md) / [web/AGENTS.md](web/AGENTS.md)
-   for affected domains, both for shared semantics, and [ai-plan/AGENTS.md](ai-plan/AGENTS.md) for ai-plan edits.
-4. Emit one receipt: `governance source: AGENTS.md`; `task class`; `recovery source: none | parent topic | subtopic`;
-   `authority summary: <owner or unknown-needs-escalation>`. The turn is then `preflighted`.
-5. For recovery/long-running ownership, use [public index](ai-plan/public/README.md) after preflight. New long-running
-   work uses `graft-work-intake` before topic/design/roadmap/ADR; local repairs need no tracking. Match risks below.
+   for affected domains, both for shared semantics, and [engineering/AGENTS.md](engineering/AGENTS.md) for engineering doc edits.
+4. Emit one receipt: `governance source: AGENTS.md`; `task class`; `authority summary: <owner or unknown-needs-escalation>`.
+   The turn is then `preflighted`.
+5. Read [engineering/README.md](engineering/README.md) for durable architecture, governance or roadmap context.
+   Continue from source, diff and durable docs; never create or revive `ai-plan/`, tracking/trace pairs, recovery docs
+   or execution logs (even renamed under `engineering/`). Temporary probes/logs belong only in ignored `.local/`.
 
-Reuse this turn's receipt. New turns/resume/restart rerun preflight; lost context/topic switching is `governance-lost`.
-Handoff carries governance source, task class, recovery source, scope and topic/subtopic; recovery follows preflight.
+Reuse this receipt. New turns/resume/restart rerun preflight; lost context is `governance-lost`.
+Handoff carries governance source, task class, scope and current diff/verification state.
 
 ## Authority and Risk Routing
 
@@ -38,11 +39,11 @@ Align architecture/lifecycle/governance designs with changes; generated artifact
 Load changed-behavior/material-risk guidance only. Small fixes need no complete design reading. Cover applicable
 reviews once, combining evidence across concerns; record missing skill gaps and use the nearest checklist.
 
-Review selection uses the concern matrix in [AI review](ai-plan/design/governance/ai/AI代码生成与Review规范.md).
-Read [AI tooling](ai-plan/design/governance/ai/AI工具与MCP接入治理规范.md) for tools/skills changes and
-[recovery design](ai-plan/design/governance/ai/AI任务追踪与恢复设计.md) for recovery/loop work. New modules define
+Review selection uses the concern matrix in [AI review](engineering/design/governance/ai/AI代码生成与Review规范.md).
+Read [AI tooling](engineering/design/governance/ai/AI工具与MCP接入治理规范.md) for tools/skills changes and
+[continuation boundary](engineering/design/governance/ai/AI任务追踪与恢复设计.md) for process-record boundaries. New modules define
 lifecycle and menu + route + page + API + permission owners first. Reusable assets use `graft-shared-asset-reuse`;
-configuration changes use [configuration governance](ai-plan/design/governance/platform/部署配置与运行时策略治理规范.md).
+configuration changes use [configuration governance](engineering/design/governance/platform/部署配置与运行时策略治理规范.md).
 Skills live in `.agents/skills/`; invoke only relevant triggers, reusing evidence across skills.
 
 ## Authorized Work
@@ -87,14 +88,14 @@ hooks. Numbered tasks finish owned changes committed and clean, then record mana
 
 Push/integration require explicit authorization. Integration records exact operation/source/target/scope/checks/rollback/
 invalidation before execution. For Git, linear assets or CI read
-[delivery detail](ai-plan/design/governance/ai/仓库协作与交付细则.md).
+[delivery detail](engineering/design/governance/ai/仓库协作与交付细则.md).
 
 ## Delegation
 
 Delegate concrete independent bounded work; the main agent owns orchestration, acceptance, validation and integration.
-Children receive governance source, task class, recovery source, owned scope, objective, output, constraints and commit
-authority. Workers repair within ownership; cross-worker/authority changes require coordinator reassignment. Preserve
-parallel changes. Loop protocols belong to recovery design/loop skill: batch success continues; worker return is not completion.
+Children receive governance source, task class, owned scope, objective, output, constraints and commit authority.
+Workers repair within ownership; cross-worker/authority changes require coordinator reassignment. Preserve parallel changes;
+worker return alone does not establish completion.
 
 Choose a same-or-lower child relative to its immediate parent using trustworthy host/official evidence. Unknown relation:
 inherit parent and continue. Never infer rank from names/reasoning effort or choose a higher child. Every nested/retry/

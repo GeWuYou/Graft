@@ -99,17 +99,17 @@ See the [deployment configuration template](compose.env.example) and [Compose to
 ## Documentation
 
 - [Positioning and Docker reliability assessment](docs/graft-positioning-assessment.zh-CN.md) records the Arcane comparison, verification scope and proposed simplification roadmap in Chinese.
-- [Project design](ai-plan/design/architecture/项目设计.md) explains the platform boundary and module-oriented architecture.
-- [Module and dependency injection design](ai-plan/design/architecture/模块与依赖注入设计.md) describes runtime composition.
-- [Frontend architecture](ai-plan/design/architecture/前端架构设计.md) documents the Vue admin shell and module ownership.
+- [Project design](engineering/design/architecture/项目设计.md) explains the platform boundary and module-oriented architecture.
+- [Module and dependency injection design](engineering/design/architecture/模块与依赖注入设计.md) describes runtime composition.
+- [Frontend architecture](engineering/design/architecture/前端架构设计.md) documents the Vue admin shell and module ownership.
 - [OpenAPI contract](openapi/openapi.yaml) is the canonical HTTP API description.
 - [Official Compose migration](docs/official-compose-migration.md) explains the deployment requirements for controlled upgrades.
 - [Development validation](docs/development/validation.md) describes scoped preparation, full CI and the workspace task graph.
-- [MVP implementation plan](ai-plan/roadmap/MVP实施计划.md) records the currently approved platform scope.
+- [MVP implementation plan](engineering/roadmap/MVP实施计划.md) records the currently approved platform scope.
 
 ## Roadmap
 
-Graft first completes single-host Docker/Compose operations, Build and controlled platform updates. Subsequent work strengthens recovery, application data backups, domain/HTTPS setup and everyday diagnostics. The [implementation plan](ai-plan/roadmap/MVP实施计划.md) records delivery and acceptance stages.
+Graft first completes single-host Docker/Compose operations, Build and controlled platform updates. Subsequent work strengthens recovery, application data backups, domain/HTTPS setup and everyday diagnostics. The [implementation plan](engineering/roadmap/MVP实施计划.md) records delivery and acceptance stages.
 
 ## Contributing
 

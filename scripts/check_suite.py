@@ -41,7 +41,6 @@ def _python(argv_extra: list[str]) -> list[str]:
 GROUPS: dict[str, tuple[SuiteCheck, ...]] = {
     "governance": (
         SuiteCheck("ai-governance", _python(["scripts/validate_ai_governance.py"]), group="governance"),
-        SuiteCheck("plan-structure", _python(["scripts/validate_ai_plan_structure.py"]), group="governance"),
         SuiteCheck("shared-asset-registries", _python(["scripts/validate_shared_asset_registries.py"]), group="governance"),
         SuiteCheck(
             "governance-python-tests",

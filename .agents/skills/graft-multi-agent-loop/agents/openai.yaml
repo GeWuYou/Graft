@@ -1,4 +1,0 @@
-interface:
-  display_name: "Graft Multi-Agent Loop"
-  short_description: "Run topic-completion loops with explicit batch-state continuation"
-  default_prompt: "Run this bounded Graft topic with $graft-multi-agent-loop, continuing accepted batches until topic acceptance, a real blocker, or the declared budget boundary."

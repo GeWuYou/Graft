@@ -15,9 +15,9 @@ a second event authority, queue, worker, retry policy, delivery store, CI gate, 
 
 Reuse startup and server guidance. Inspect the changed event owner, payload, transaction, registration, and affected consumers first.
 
-- Envelope/version or shared fact changes: consult the affected [contract rules](../../../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md).
-- Delivery, queue, or managed execution changes: consult [queue/task governance](../../../ai-plan/design/governance/backend/队列采用与任务异步化治理规范.md) and the owning task/domain lifecycle section.
-- New runtime/module boundaries: consult the relevant [architecture section](../../../ai-plan/design/architecture/项目设计.md).
+- Envelope/version or shared fact changes: consult the affected [contract rules](../../../engineering/design/governance/platform/契约治理与魔法值治理规范.md).
+- Delivery, queue, or managed execution changes: consult [queue/task governance](../../../engineering/design/governance/backend/队列采用与任务异步化治理规范.md) and the owning task/domain lifecycle section.
+- New runtime/module boundaries: consult the relevant [architecture section](../../../engineering/design/architecture/项目设计.md).
 - Web consumer semantics: use [web guidance](../../../web/AGENTS.md) and inspect only affected realtime/query/caller paths.
 
 Reuse shared evidence in one integrated review rather than rerunning another review’s checks.

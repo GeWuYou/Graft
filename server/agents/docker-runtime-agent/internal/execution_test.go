@@ -344,14 +344,125 @@ func TestRecoverExecutionJournalsClearsExpiredJournalWhenServerSupersedes(t *tes
 	}
 }
 
+// TestRecoverExecutionJournalsConvergesOnClockSkewRenewalConflict 验证两端时钟偏差下服务端对续租回 409 时，
+// 代理不清空内存态、不转去重新注册，收敛过时 journal 并在同轮恢复领取新租约。
+func TestRecoverExecutionJournalsConvergesOnClockSkewRenewalConflict(t *testing.T) {
+	stateDir := t.TempDir()
+	skewed := executionLease{
+		ID: "lease-skewed", FenceToken: "fence-skewed", OperationID: "application.compose.up.v1",
+		Protocol: "runtime-agent/v1", Capability: "compose_execution", LeaseTTLMS: 60000,
+		LeaseExpiresAt: time.Now().Add(time.Minute), AbsoluteDeadlineAt: time.Now().Add(time.Hour),
+	}
+	if err := saveExecutionJournal(stateDir, executionJournal{Lease: skewed, Phase: executionJournalRunning}); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	renews, receipts, claims := 0, 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/agent/v1/execution-leases/lease-skewed/renew":
+			renews++
+			w.WriteHeader(http.StatusConflict)
+		case "/agent/v1/execution-leases/lease-skewed/receipts":
+			receipts++
+			w.WriteHeader(http.StatusConflict)
+		case executionClaimPath:
+			claims++
+			w.WriteHeader(http.StatusNoContent)
+		case ledgerSnapshotPath:
+			_ = json.NewEncoder(w).Encode(ledgerSnapshot{Generation: 1, SnapshotID: strings.Repeat("a", 64), SnapshotDigest: strings.Repeat("b", 64), ExpiresAt: time.Now().Add(time.Minute), ObservedAt: time.Now()})
+		case telemetryPath:
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	cfg := config{AgentURL: server.URL, StateDir: stateDir, ProviderID: "docker", CapabilityVersion: "docker/v1", Capabilities: []string{"compose_execution"}}
+	if err := recoverExecutionJournals(context.Background(), server.Client(), cfg); err != nil {
+		t.Fatalf("clock-skew 409 renewal must converge without failing closed: %v", err)
+	}
+	if _, err := os.Stat(executionJournalPath(stateDir, skewed.ID)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("superseded journal must be cleared after 409 renewal convergence: %v", err)
+	}
+	initialState := persistedState{CertificatePEM: "cert-kept", ExpiresAt: time.Now().Add(time.Hour)}
+	nextState := pollExecutionCapabilities(context.Background(), server.Client(), cfg, initialState, newAdmissionTracker(stateDir))
+	if nextState.CertificatePEM != initialState.CertificatePEM {
+		t.Fatalf("409 renewal must preserve in-memory identity state, got %#v", nextState)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if renews != 1 || receipts != 1 || claims == 0 {
+		t.Fatalf("renews=%d receipts=%d claims=%d", renews, receipts, claims)
+	}
+}
+
+// TestWaitForProviderOperationRenewalConflictConvergesWithoutIdentityFailure 验证运行期定期续租收到 409 时，
+// 取消当前操作并清理本地 journal，不触发身份失效（401 仍维持身份失效语义）。
+func TestWaitForProviderOperationRenewalConflictConvergesWithoutIdentityFailure(t *testing.T) {
+	stateDir := t.TempDir()
+	lease := executionLease{
+		ID: "lease-midflight", FenceToken: "fence-midflight", OperationID: "application.compose.up.v1",
+		Protocol: "runtime-agent/v1", Capability: "compose_execution", LeaseTTLMS: 20,
+		LeaseExpiresAt: time.Now().Add(time.Minute), AbsoluteDeadlineAt: time.Now().Add(time.Hour),
+	}
+	var mu sync.Mutex
+	renewCount := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/agent/v1/execution-leases/lease-midflight/renew":
+			renewCount++
+			if renewCount == 1 {
+				_ = json.NewEncoder(w).Encode(lease)
+				return
+			}
+			w.WriteHeader(http.StatusConflict)
+		case "/agent/v1/execution-leases/lease-midflight/logs":
+			w.WriteHeader(http.StatusNoContent)
+		case "/agent/v1/execution-leases/lease-midflight/receipts":
+			w.WriteHeader(http.StatusConflict)
+		default:
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	canceled := make(chan struct{})
+	err := executeLeaseWithOperation(context.Background(), server.Client(), config{AgentURL: server.URL, StateDir: stateDir}, lease, func(opCtx context.Context, _ executionLease) executionResult {
+		<-opCtx.Done()
+		close(canceled)
+		return executionResult{Outcome: "failed"}
+	})
+	if !errors.Is(err, errExecutionLeaseClosed) || errors.Is(err, errAgentIdentityRejected) {
+		t.Fatalf("mid-flight 409 renewal error = %v, want errExecutionLeaseClosed without identity failure", err)
+	}
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("provider operation context was not canceled on 409 renewal")
+	}
+	if _, statErr := os.Stat(executionJournalPath(stateDir, lease.ID)); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("mid-flight 409 journal was not cleared: %v", statErr)
+	}
+}
+
 func TestRecoverExecutionJournalsStillFailsClosedForOtherRejections(t *testing.T) {
 	unexpired := executionLease{ID: "lease-active", FenceToken: "fence-active", OperationID: "application.compose.up.v1", Protocol: "runtime-agent/v1", Capability: "compose_execution", LeaseTTLMS: 60000,
 		LeaseExpiresAt: time.Now().Add(time.Minute), AbsoluteDeadlineAt: time.Now().Add(time.Hour)}
 	for _, rejection := range []struct {
-		name, path string
-		status     int
+		name, path   string
+		status       int
+		wantIdentity bool
 	}{
-		{name: "identity", path: "/agent/v1/execution-leases/lease-active/renew", status: http.StatusForbidden},
+		{name: "unauthorized", path: "/agent/v1/execution-leases/lease-active/renew", status: http.StatusUnauthorized, wantIdentity: true},
+		{name: "forbidden", path: "/agent/v1/execution-leases/lease-active/renew", status: http.StatusForbidden, wantIdentity: true},
 		{name: "transport", path: "/agent/v1/execution-leases/lease-active/renew", status: http.StatusInternalServerError},
 	} {
 		t.Run(rejection.name, func(t *testing.T) {
@@ -367,8 +478,12 @@ func TestRecoverExecutionJournalsStillFailsClosedForOtherRejections(t *testing.T
 				t.Fatalf("unexpected path %s", r.URL.Path)
 			}))
 			defer server.Close()
-			if err := recoverExecutionJournals(context.Background(), server.Client(), config{AgentURL: server.URL, StateDir: stateDir}); err == nil {
+			err := recoverExecutionJournals(context.Background(), server.Client(), config{AgentURL: server.URL, StateDir: stateDir})
+			if err == nil {
 				t.Fatalf("unexpired journal renewal rejection must keep failing closed")
+			}
+			if errors.Is(err, errAgentIdentityRejected) != rejection.wantIdentity {
+				t.Fatalf("err=%v wantIdentity=%v", err, rejection.wantIdentity)
 			}
 			if _, err := os.Stat(executionJournalPath(stateDir, unexpired.ID)); err != nil {
 				t.Fatalf("rejected journal must stay on disk for recovery: %v", err)
