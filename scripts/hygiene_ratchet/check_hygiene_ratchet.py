@@ -162,48 +162,86 @@ def parse_ignore_markers(rel_path: str, text: str) -> tuple[list[dict[str, Any]]
 
 
 def normalize_source_lines(text: str, family: str) -> list[tuple[int, str]]:
-    """Return `(line_no, normalized_code)` entries stripping comments, blank lines, and trivial braces."""
-    lines = text.splitlines()
+    """Return `(line_no, normalized_code)` entries stripping comments while respecting string literals."""
     normalized: list[tuple[int, str]] = []
     in_block = False
     in_html = False
-    for line_no, raw in enumerate(lines, start=1):
-        line = raw
-        if in_html:
-            end = line.find("-->")
-            if end == -1:
-                continue
-            line = line[end + 3 :]
-            in_html = False
-        if in_block:
-            end = line.find("*/")
-            if end == -1:
-                continue
-            line = line[end + 2 :]
-            in_block = False
+    in_backtick = False
 
-        if family == "web":
-            line = HTML_COMMENT_RE.sub("", line)
-            if "<!--" in line:
-                line = line.split("<!--", 1)[0]
+    for line_no, raw in enumerate(text.splitlines(), start=1):
+        out: list[str] = []
+        in_quote: str | None = None
+        i = 0
+        n = len(raw)
+
+        while i < n:
+            if in_html:
+                end = raw.find("-->", i)
+                if end == -1:
+                    i = n
+                    break
+                in_html = False
+                i = end + 3
+                continue
+
+            if in_block:
+                end = raw.find("*/", i)
+                if end == -1:
+                    i = n
+                    break
+                in_block = False
+                i = end + 2
+                continue
+
+            if in_backtick:
+                ch = raw[i]
+                out.append(ch)
+                if ch == "\\" and family == "web" and i + 1 < n:
+                    out.append(raw[i + 1])
+                    i += 2
+                    continue
+                if ch == "`":
+                    in_backtick = False
+                i += 1
+                continue
+
+            if in_quote is not None:
+                ch = raw[i]
+                out.append(ch)
+                if ch == "\\" and i + 1 < n:
+                    out.append(raw[i + 1])
+                    i += 2
+                    continue
+                if ch == in_quote:
+                    in_quote = None
+                i += 1
+                continue
+
+            ch = raw[i]
+            if family == "web" and raw.startswith("<!--", i):
                 in_html = True
-
-        while "/*" in line:
-            before, after = line.split("/*", 1)
-            if "*/" in after:
-                line = before + " " + after.split("*/", 1)[1]
-            else:
-                line = before
+                i += 4
+                continue
+            if raw.startswith("/*", i):
                 in_block = True
+                i += 2
+                continue
+            if raw.startswith("//", i):
                 break
+            if ch in ('"', "'"):
+                in_quote = ch
+                out.append(ch)
+                i += 1
+                continue
+            if ch == "`":
+                in_backtick = True
+                out.append(ch)
+                i += 1
+                continue
+            out.append(ch)
+            i += 1
 
-        if "//" in line:
-            # Strip trailing line comments when outside URLs like http:// or https://.
-            idx = line.find("//")
-            if idx == 0 or line[idx - 1] != ":":
-                line = line[:idx]
-
-        compact = re.sub(r"\s+", " ", line).strip()
+        compact = re.sub(r"\s+", " ", "".join(out)).strip()
         if not compact or SINGLE_PUNCT_RE.match(compact):
             continue
         normalized.append((line_no, compact))
@@ -265,16 +303,17 @@ def scan_static_metrics(
                 continue
             payload = "\n".join(code for _, code in window)
             digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
-            by_family_windows[family][digest].append((rel_path, start_line, end_line))
+            by_family_windows[family][digest].append((rel_path, idx, idx + duplicate_min_lines - 1))
 
-    duplicate_spans_by_file: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    # Count distinct normalized line indices covered by any duplicate window so
+    # removing or editing code inside a cloned block can only reduce or preserve the metric.
+    duplicated_indices_by_file: dict[str, set[int]] = defaultdict(set)
     for windows_by_hash in by_family_windows.values():
         for occurrences in windows_by_hash.values():
             if len(occurrences) < 2:
                 continue
             distinct_files = {item[0] for item in occurrences}
             if len(distinct_files) == 1:
-                # Same-file clones must not overlap.
                 sorted_occ = sorted(occurrences, key=lambda item: item[1])
                 non_overlapping = [sorted_occ[0]]
                 for candidate in sorted_occ[1:]:
@@ -283,24 +322,19 @@ def scan_static_metrics(
                 if len(non_overlapping) < 2:
                     continue
                 occurrences = non_overlapping
-            for path, start_line, end_line in occurrences:
-                duplicate_spans_by_file[path].append((start_line, end_line))
+            for path, start_idx, end_idx in occurrences:
+                duplicated_indices_by_file[path].update(range(start_idx, end_idx + 1))
 
-    merged_duplicate_counts: dict[str, int] = {}
-    for path, spans in sorted(duplicate_spans_by_file.items()):
-        spans.sort()
-        merged: list[list[int]] = []
-        for start, end in spans:
-            if merged and start <= merged[-1][1] + 1:
-                merged[-1][1] = max(merged[-1][1], end)
-            else:
-                merged.append([start, end])
-        merged_duplicate_counts[path] = len(merged)
+    duplicate_line_counts: dict[str, int] = {
+        path: len(indices)
+        for path, indices in sorted(duplicated_indices_by_file.items())
+        if indices
+    }
 
     return {
         "file_size_over_budget": dict(sorted(file_sizes.items())),
-        "duplicate_spans": merged_duplicate_counts,
-        "duplicate_total_spans": sum(merged_duplicate_counts.values()),
+        "duplicate_lines": duplicate_line_counts,
+        "duplicate_total_lines": sum(duplicate_line_counts.values()),
         "ignored_markers": all_markers,
         "marker_errors": marker_errors,
     }
@@ -415,19 +449,19 @@ def compare_against_baseline(
 
         dup_cfg = baseline["duplicate_code"]
         dup_baseline: dict[str, int] = dup_cfg["files"]
-        for path, actual in sorted(static_metrics["duplicate_spans"].items()):
+        for path, actual in sorted(static_metrics["duplicate_lines"].items()):
             if path not in dup_baseline:
                 failures.append(
-                    f"duplicate_code: {path} introduced {actual} duplicated span(s) (not in baseline)"
+                    f"duplicate_code: {path} introduced {actual} duplicated line(s) (not in baseline)"
                 )
             elif actual > int(dup_baseline[path]):
                 failures.append(
-                    f"duplicate_code: {path} grew to {actual} duplicated span(s) (baseline ceiling {dup_baseline[path]})"
+                    f"duplicate_code: {path} grew to {actual} duplicated line(s) (baseline ceiling {dup_baseline[path]})"
                 )
-        if static_metrics["duplicate_total_spans"] > int(dup_cfg["total_spans"]):
+        if static_metrics["duplicate_total_lines"] > int(dup_cfg["total_lines"]):
             failures.append(
-                f"duplicate_code: total duplicated spans grew to {static_metrics['duplicate_total_spans']} "
-                f"(baseline ceiling {dup_cfg['total_spans']})"
+                f"duplicate_code: total duplicated lines grew to {static_metrics['duplicate_total_lines']} "
+                f"(baseline ceiling {dup_cfg['total_lines']})"
             )
 
     if server_unused is not None:
@@ -472,8 +506,11 @@ def compare_baseline_monotonicity(base: dict[str, Any], current: dict[str, Any])
     check_scalar("file_size.default_max_lines", int(base["file_size"]["default_max_lines"]), int(current["file_size"]["default_max_lines"]))
     check_map("file_size.files", base["file_size"]["files"], current["file_size"]["files"])
 
+    # Smaller duplicate_code.min_lines catches smaller clones (stricter), while
+    # increasing it skips clones (relaxation), so curr_val > base_val rejects relaxations
+    # and allows tightening decreases (e.g. 25 -> 20).
     check_scalar("duplicate_code.min_lines", int(base["duplicate_code"]["min_lines"]), int(current["duplicate_code"]["min_lines"]))
-    check_scalar("duplicate_code.total_spans", int(base["duplicate_code"]["total_spans"]), int(current["duplicate_code"]["total_spans"]))
+    check_scalar("duplicate_code.total_lines", int(base["duplicate_code"]["total_lines"]), int(current["duplicate_code"]["total_lines"]))
     check_map("duplicate_code.files", base["duplicate_code"]["files"], current["duplicate_code"]["files"])
 
     check_scalar("dead_code.web_knip_issues", int(base["dead_code"]["web_knip_issues"]), int(current["dead_code"]["web_knip_issues"]))
@@ -507,13 +544,13 @@ def tighten_baseline(
         updated["file_size"]["files"] = new_fs
 
         new_dup: dict[str, int] = {}
-        dups = static_metrics["duplicate_spans"]
+        dups = static_metrics["duplicate_lines"]
         for path, limit in sorted(updated["duplicate_code"]["files"].items()):
             if path in dups and dups[path] > 0:
                 new_dup[path] = min(int(limit), int(dups[path]))
         updated["duplicate_code"]["files"] = new_dup
-        updated["duplicate_code"]["total_spans"] = min(
-            int(updated["duplicate_code"]["total_spans"]),
+        updated["duplicate_code"]["total_lines"] = min(
+            int(updated["duplicate_code"]["total_lines"]),
             sum(new_dup.values()),
         )
 
@@ -582,8 +619,8 @@ def build_initial_baseline(static_metrics: dict[str, Any], server_unused: dict[s
         },
         "duplicate_code": {
             "min_lines": DEFAULT_DUPLICATE_MIN_LINES,
-            "total_spans": static_metrics["duplicate_total_spans"],
-            "files": static_metrics["duplicate_spans"],
+            "total_lines": static_metrics["duplicate_total_lines"],
+            "files": static_metrics["duplicate_lines"],
         },
         "dead_code": {
             "web_knip_issues": 0,
@@ -633,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"Initialized {baseline_path.relative_to(ROOT)}: "
             f"file_size={len(baseline['file_size']['files'])}, "
-            f"duplicate_spans={baseline['duplicate_code']['total_spans']}, "
+            f"duplicate_lines={baseline['duplicate_code']['total_lines']}, "
             f"server_unused={baseline['dead_code']['server_unused']['total']}"
         )
         return 0
@@ -702,7 +739,7 @@ def main(argv: list[str] | None = None) -> int:
         "ignored_markers": ignored_markers,
         "summary": {
             "file_size_over_budget": len(static_metrics["file_size_over_budget"]) if static_metrics else None,
-            "duplicate_total_spans": static_metrics["duplicate_total_spans"] if static_metrics else None,
+            "duplicate_total_lines": static_metrics["duplicate_total_lines"] if static_metrics else None,
             "server_unused_total": sum(server_unused.values()) if server_unused is not None else None,
             "web_knip_ceiling": int(baseline["dead_code"]["web_knip_issues"]),
             "failure_count": len(failures),

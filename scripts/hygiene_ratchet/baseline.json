@@ -11,16 +11,16 @@
   },
   "duplicate_code": {
     "files": {
-      "web/src/modules/container/components/ContainerResourceTable.vue": 1,
-      "web/src/modules/container/pages/list/index.vue": 1,
-      "web/src/modules/project/components/ProjectWorkspaceEditor.vue": 1,
-      "web/src/modules/project/pages/configuration-workspace/index.vue": 1,
-      "web/src/modules/rbac/pages/index.vue": 1,
-      "web/src/modules/rbac/pages/permissions/index.vue": 1,
-      "web/src/modules/system-config/pages/list/index.vue": 2
+      "web/src/modules/container/components/ContainerResourceTable.vue": 32,
+      "web/src/modules/container/pages/list/index.vue": 32,
+      "web/src/modules/project/components/ProjectWorkspaceEditor.vue": 35,
+      "web/src/modules/project/pages/configuration-workspace/index.vue": 35,
+      "web/src/modules/rbac/pages/index.vue": 26,
+      "web/src/modules/rbac/pages/permissions/index.vue": 26,
+      "web/src/modules/system-config/pages/list/index.vue": 100
     },
     "min_lines": 25,
-    "total_spans": 8
+    "total_lines": 286
   },
   "file_size": {
     "default_max_lines": 500,

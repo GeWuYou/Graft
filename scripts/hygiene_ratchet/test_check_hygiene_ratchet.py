@@ -71,13 +71,13 @@ class HygieneRatchetTests(unittest.TestCase):
         files = ["web/src/modules/a/first.ts", "web/src/modules/b/second.ts"]
 
         metrics = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=6)
-        self.assertEqual(metrics["duplicate_total_spans"], 2)
-        self.assertEqual(metrics["duplicate_spans"], {"web/src/modules/a/first.ts": 1, "web/src/modules/b/second.ts": 1})
+        self.assertEqual(metrics["duplicate_total_lines"], 16)
+        self.assertEqual(metrics["duplicate_lines"], {"web/src/modules/a/first.ts": 8, "web/src/modules/b/second.ts": 8})
 
         empty_baseline = {
             "schema_version": 1,
             "file_size": {"default_max_lines": 500, "files": {}},
-            "duplicate_code": {"min_lines": 6, "total_spans": 0, "files": {}},
+            "duplicate_code": {"min_lines": 6, "total_lines": 0, "files": {}},
             "dead_code": {"web_knip_issues": 0, "server_unused": {"total": 0, "files": {}}},
         }
         failures = compare_against_baseline(empty_baseline, static_metrics=metrics)
@@ -89,9 +89,42 @@ class HygieneRatchetTests(unittest.TestCase):
             "// graft-hygiene:ignore-duplicate reason=intentional protocol fixture mirror\n" + shared_block,
         )
         exempt_metrics = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=6)
-        self.assertEqual(exempt_metrics["duplicate_total_spans"], 0)
+        self.assertEqual(exempt_metrics["duplicate_total_lines"], 0)
         self.assertEqual(len(exempt_metrics["ignored_markers"]), 1)
         self.assertEqual(compare_against_baseline(empty_baseline, static_metrics=exempt_metrics), [])
+
+    def test_quoted_comment_characters_and_globs_do_not_hide_code(self) -> None:
+        shared_go = (
+            'package demo\n'
+            'const globPattern = "locales/*.yaml"\n'
+            'const urlValue = "https://example.com//path/*not-a-comment*/"\n'
+            + "".join(f'var item{i} = compute({i}, "/*literal*/")\n' for i in range(6))
+        )
+        self.write("server/modules/a/one.go", shared_go)
+        self.write("server/modules/b/two.go", shared_go)
+        files = ["server/modules/a/one.go", "server/modules/b/two.go"]
+        metrics = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=6)
+        self.assertEqual(metrics["duplicate_lines"], {"server/modules/a/one.go": 9, "server/modules/b/two.go": 9})
+
+    def test_splitting_duplicate_block_reduces_count_and_passes_baseline(self) -> None:
+        block = [f"const line_{i} = computeValue({i});" for i in range(15)]
+        self.write("web/src/modules/a/first.ts", "\n".join(block) + "\n")
+        self.write("web/src/modules/b/second.ts", "\n".join(block) + "\n")
+        files = ["web/src/modules/a/first.ts", "web/src/modules/b/second.ts"]
+
+        before = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=5)
+        self.assertEqual(before["duplicate_lines"], {"web/src/modules/a/first.ts": 15, "web/src/modules/b/second.ts": 15})
+        baseline = build_initial_baseline(before, {})
+        baseline["duplicate_code"]["min_lines"] = 5
+
+        # Edit middle line (index 7), leaving two 7-line clones: duplicated lines must shrink, never grow.
+        edited = list(block)
+        edited[7] = "const uniqueMiddle = computeReplacement(7);"
+        self.write("web/src/modules/b/second.ts", "\n".join(edited) + "\n")
+        after = scan_static_metrics(self.root, files, default_max_lines=500, duplicate_min_lines=5)
+        self.assertEqual(after["duplicate_lines"], {"web/src/modules/a/first.ts": 14, "web/src/modules/b/second.ts": 14})
+        self.assertEqual(after["duplicate_total_lines"], 28)
+        self.assertEqual(compare_against_baseline(baseline, static_metrics=after), [])
 
     def test_ignore_marker_semantics_validation(self) -> None:
         valid, errors = parse_ignore_markers(
@@ -138,7 +171,7 @@ class HygieneRatchetTests(unittest.TestCase):
         baseline = {
             "schema_version": 1,
             "file_size": {"default_max_lines": 500, "files": {}},
-            "duplicate_code": {"min_lines": 25, "total_spans": 0, "files": {}},
+            "duplicate_code": {"min_lines": 25, "total_lines": 0, "files": {}},
             "dead_code": {"web_knip_issues": 0, "server_unused": {"total": 1, "files": {"server/modules/demo/a.go": 1}}},
         }
         self.assertEqual(compare_against_baseline(baseline, server_unused=counts), [])
@@ -149,13 +182,13 @@ class HygieneRatchetTests(unittest.TestCase):
         base = {
             "schema_version": 1,
             "file_size": {"default_max_lines": 500, "files": {"server/a.go": 650, "server/b.go": 600}},
-            "duplicate_code": {"min_lines": 25, "total_spans": 4, "files": {"web/src/a.ts": 2, "web/src/b.ts": 2}},
+            "duplicate_code": {"min_lines": 25, "total_lines": 60, "files": {"web/src/a.ts": 30, "web/src/b.ts": 30}},
             "dead_code": {"web_knip_issues": 0, "server_unused": {"total": 10, "files": {"server/a.go": 10}}},
         }
         tightened = {
             "schema_version": 1,
             "file_size": {"default_max_lines": 500, "files": {"server/a.go": 620}},
-            "duplicate_code": {"min_lines": 25, "total_spans": 2, "files": {"web/src/a.ts": 2}},
+            "duplicate_code": {"min_lines": 20, "total_lines": 30, "files": {"web/src/a.ts": 30}},
             "dead_code": {"web_knip_issues": 0, "server_unused": {"total": 6, "files": {"server/a.go": 6}}},
         }
         self.assertEqual(compare_baseline_monotonicity(base, tightened), [])
@@ -163,32 +196,33 @@ class HygieneRatchetTests(unittest.TestCase):
         relaxed = json.loads(json.dumps(base))
         relaxed["file_size"]["files"]["server/a.go"] = 651
         relaxed["file_size"]["files"]["server/c.go"] = 510
-        relaxed["duplicate_code"]["total_spans"] = 5
+        relaxed["duplicate_code"]["min_lines"] = 30
+        relaxed["duplicate_code"]["total_lines"] = 61
         relaxed["dead_code"]["web_knip_issues"] = 1
         failures = compare_baseline_monotonicity(base, relaxed)
-        self.assertEqual(len(failures), 4, msg=failures)
+        self.assertEqual(len(failures), 5, msg=failures)
 
     def test_tighten_helper_only_lowers_and_removes_entries(self) -> None:
         baseline = {
             "schema_version": 1,
             "file_size": {"default_max_lines": 500, "files": {"server/a.go": 650, "server/b.go": 600}},
-            "duplicate_code": {"min_lines": 25, "total_spans": 3, "files": {"web/src/a.ts": 3}},
+            "duplicate_code": {"min_lines": 25, "total_lines": 40, "files": {"web/src/a.ts": 40}},
             "dead_code": {"web_knip_issues": 0, "server_unused": {"total": 5, "files": {"server/a.go": 5}}},
         }
         tightened = tighten_baseline(
             baseline,
             static_metrics={
                 "file_size_over_budget": {"server/a.go": 610, "server/new.go": 700},
-                "duplicate_spans": {"web/src/a.ts": 1, "web/src/new.ts": 2},
-                "duplicate_total_spans": 3,
+                "duplicate_lines": {"web/src/a.ts": 25, "web/src/new.ts": 30},
+                "duplicate_total_lines": 55,
                 "ignored_markers": [],
                 "marker_errors": [],
             },
             server_unused={"server/a.go": 2, "server/new.go": 3},
         )
         self.assertEqual(tightened["file_size"]["files"], {"server/a.go": 610})
-        self.assertEqual(tightened["duplicate_code"]["files"], {"web/src/a.ts": 1})
-        self.assertEqual(tightened["duplicate_code"]["total_spans"], 1)
+        self.assertEqual(tightened["duplicate_code"]["files"], {"web/src/a.ts": 25})
+        self.assertEqual(tightened["duplicate_code"]["total_lines"], 25)
         self.assertEqual(tightened["dead_code"]["server_unused"], {"total": 2, "files": {"server/a.go": 2}})
         self.assertEqual(compare_baseline_monotonicity(baseline, tightened), [])
 
