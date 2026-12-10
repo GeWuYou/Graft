@@ -241,3 +241,15 @@ class GovernanceWorkflowTests(unittest.TestCase):
         lint_commands = "\n".join(step.get("run", "") for step in self.jobs["server-lint"]["steps"])
         self.assertIn("scripts/hygiene_ratchet/check_hygiene_ratchet.py --mode server-deadcode", lint_commands)
 
+    def test_docs_integrity_offline_gate_and_non_blocking_external_patrol(self):
+        gov_commands = "\n".join(step.get("run", "") for step in self.jobs["ai-governance-check"]["steps"])
+        self.assertIn("python3 scripts/check_docs_integrity.py --mode offline", gov_commands)
+        self.assertIn("scripts/test_check_docs_integrity.py", gov_commands)
+        self.assertNotIn("--mode external", gov_commands)
+        external = yaml.safe_load((ROOT / ".github/workflows/docs-external-links.yml").read_text())
+        triggers = external.get("on", external.get(True))
+        self.assertIn("schedule", triggers)
+        self.assertIn("workflow_dispatch", triggers)
+        self.assertNotIn("pull_request", triggers)
+        self.assertNotIn("push", triggers)
+

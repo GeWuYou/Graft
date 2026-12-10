@@ -4,10 +4,10 @@ This directory stores the canonical container-management domain design authoriti
 
 ## Canonical Docs
 
-- `容器管理设计.md`
-- `容器Dashboard汇总与实时一致性升级设计.md`
-- `容器资源状态与订阅治理设计.md`
-- `容器运行时事件能力设计.md`
+- [容器管理设计.md](容器管理设计.md)
+- [容器Dashboard汇总与实时一致性升级设计.md](容器Dashboard汇总与实时一致性升级设计.md)
+- [容器资源状态与订阅治理设计.md](容器资源状态与订阅治理设计.md)
+- [容器运行时事件能力设计.md](容器运行时事件能力设计.md)
 
 ## Intended Scope
 

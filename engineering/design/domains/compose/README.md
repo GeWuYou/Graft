@@ -4,7 +4,7 @@ This directory stores the canonical Compose-project domain design authorities.
 
 ## Canonical Docs
 
-- `Compose项目管理设计.md`
+- [Compose项目管理设计.md](Compose项目管理设计.md)
 
 ## Intended Scope
 

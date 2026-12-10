@@ -43,6 +43,7 @@ GROUPS: dict[str, tuple[SuiteCheck, ...]] = {
         SuiteCheck("ai-governance", _python(["scripts/validate_ai_governance.py"]), group="governance"),
         SuiteCheck("shared-asset-registries", _python(["scripts/validate_shared_asset_registries.py"]), group="governance"),
         SuiteCheck("hygiene-ratchet", _python(["scripts/hygiene_ratchet/check_hygiene_ratchet.py", "--mode", "static"]), group="governance"),
+        SuiteCheck("docs-integrity", _python(["scripts/check_docs_integrity.py", "--mode", "offline"]), group="governance"),
         SuiteCheck(
             "governance-python-tests",
             _python(["-m", "unittest",
@@ -53,7 +54,8 @@ GROUPS: dict[str, tuple[SuiteCheck, ...]] = {
                      "scripts/test_check_suite.py",
                      "scripts/test_ci_impact.py",
                      "scripts/test_check_compose_parse.py",
-                     "scripts/hygiene_ratchet/test_check_hygiene_ratchet.py"]),
+                     "scripts/hygiene_ratchet/test_check_hygiene_ratchet.py",
+                     "scripts/test_check_docs_integrity.py"]),
             group="governance",
         ),
         SuiteCheck("turbo-tests", ["node", "--test", "scripts/test-turbo.mjs"], group="governance"),

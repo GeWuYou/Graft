@@ -33,6 +33,7 @@ help:
       '  just migration-check   Run the full migration governance gate' \
       '  just compose-check     Run offline parse-only validation across all Compose stacks' \
       '  just check-hygiene-ratchet Run file-size and duplicate-code ratchet checks' \
+      '  just check-docs        Validate docs/engineering directory indexes and offline links' \
       '  just compose-up        Start repository Docker Compose services' \
       '  just compose-down      Stop repository Docker Compose services' \
       '  just ensure-openapi-bundle Ensure the generated OpenAPI bundle exists and is fresh' \
@@ -107,12 +108,17 @@ check-governance:
     python3 -B scripts/validate_ai_governance.py
     python3 -B scripts/validate_shared_asset_registries.py
     python3 -B scripts/hygiene_ratchet/check_hygiene_ratchet.py --mode static
-    python3 -B -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_check_suite.py scripts/test_ci_impact.py scripts/test_check_compose_parse.py scripts/hygiene_ratchet/test_check_hygiene_ratchet.py
+    python3 -B scripts/check_docs_integrity.py --mode offline
+    python3 -B -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_check_suite.py scripts/test_ci_impact.py scripts/test_check_compose_parse.py scripts/hygiene_ratchet/test_check_hygiene_ratchet.py scripts/test_check_docs_integrity.py
     node --test scripts/test-turbo.mjs
 
 [positional-arguments]
 check-hygiene-ratchet *args:
     python3 -B scripts/hygiene_ratchet/check_hygiene_ratchet.py "$@"
+
+[positional-arguments]
+check-docs *args:
+    python3 -B scripts/check_docs_integrity.py "$@"
 
 lint:
     just lint-server

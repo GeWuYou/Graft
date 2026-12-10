@@ -29,3 +29,18 @@ here instead of restoring them to the `engineering/design/` root.
 - [运行时组合与资源治理设计.md](运行时组合与资源治理设计.md) is the authority for runtime resource ownership,
   bounded capability visibility, and composition-unit lifecycle/cleanup declarations across Runtime, Module, Provider,
   Agent, Runner, Task Runtime, event, and realtime boundaries.
+
+## Document Index
+
+- [Queue Adoption Audit](<Queue Adoption Audit.md>)
+- [Build Domain v2](build-domain-v2.md)
+- [Build Domain v2 Credential and Telemetry Authority](build-domain-v2-credential-and-telemetry-authority.md)
+- [Build Domain v2 Provider SDK SPI](build-domain-v2-provider-sdk-spi.md)
+- [Credential Vault and Runtime Target Agent Protocol](credential-vault-and-runtime-target-agent-protocol.md)
+- [Docker Build Center](docker-build-center.md)
+- [任务执行运行时设计](任务执行运行时设计.md)
+- [前端架构设计](前端架构设计.md)
+- [模块与依赖注入设计](模块与依赖注入设计.md)
+- [运行目标与基础设施信息架构设计](运行目标与基础设施信息架构设计.md)
+- [项目设计](项目设计.md)
+- [首页工作台与 Dashboard 贡献设计](首页工作台与Dashboard贡献设计.md)
