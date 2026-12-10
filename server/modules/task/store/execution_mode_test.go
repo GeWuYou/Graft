@@ -109,6 +109,10 @@ func TestExecutionOwnershipCloseWithoutConnection(t *testing.T) {
 
 func TestPostgresExecutionOwnerDegradesOnTransientPingFailure(t *testing.T) {
 	// 单次探测失败进入退化但不永久失去所有权；退化可自动恢复（既有的 1 次失败即失去语义已废止）。
+	// 缩短监视周期避免 5 次生产周期探测与 5s 超时竞态；defer LIFO 保证先关闭监视循环再恢复全局变量。
+	restore := shortenOwnershipMonitorForTest()
+	defer restore()
+
 	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +129,13 @@ func TestPostgresExecutionOwnerDegradesOnTransientPingFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	closed := false
+	defer func() {
+		if !closed {
+			_ = ownership.Close()
+		}
+	}()
+	deadline := time.Now().Add(ownershipTestDeadline)
 	for {
 		ready, diagnostic := ownership.Admission()
 		if !ready {
@@ -146,6 +156,7 @@ func TestPostgresExecutionOwnerDegradesOnTransientPingFailure(t *testing.T) {
 	default:
 	}
 	// 监视循环仍在运行（未放弃自我恢复），关闭后随运行时一起释放。
+	closed = true
 	if err := ownership.Close(); err != nil {
 		t.Fatalf("close degraded ownership: %v", err)
 	}
