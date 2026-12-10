@@ -195,7 +195,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26.13.1
 
@@ -242,7 +242,7 @@ jobs:
 
       - name: Publish web test report
         if: always() && hashFiles('web/.tmp/test-results/ctrf-report.json') != ''
-        uses: ctrf-io/github-test-reporter@dbb08957b5b2af918b39136ab2c5532002c7649b
+        uses: ctrf-io/github-test-reporter@c2e2997afb89a9a515d83121ce7499e272630446
         with:
           report-path: ./web/.tmp/test-results/ctrf-report.json
           github-report: true
@@ -277,7 +277,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: server/go.mod
           cache: true
@@ -286,7 +286,7 @@ jobs:
             server/go.sum
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26.13.1
 
@@ -330,7 +330,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: server/go.mod
           cache: true
@@ -339,7 +339,7 @@ jobs:
             server/go.sum
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26.13.1
 
@@ -375,7 +375,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: server/go.mod
           cache: true
@@ -447,7 +447,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: server/go.mod
           cache: true
@@ -494,7 +494,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: server/go.mod
           cache: true
@@ -503,7 +503,7 @@ jobs:
             server/go.sum
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26.13.1
 
@@ -597,7 +597,7 @@ jobs:
 
       - name: Publish server test report
         if: always()
-        uses: ctrf-io/github-test-reporter@dbb08957b5b2af918b39136ab2c5532002c7649b
+        uses: ctrf-io/github-test-reporter@c2e2997afb89a9a515d83121ce7499e272630446
         with:
           report-path: ./.tmp/test-results/server-go-test-ctrf.json
           github-report: true
