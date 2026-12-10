@@ -14,7 +14,7 @@ Graft behaves as a platform, even when the user did not explicitly request an ar
 
 - Establish the product/module intent and the owning platform or module boundary before judging local code shape.
 - Treat the root [AGENTS.md](../../../AGENTS.md), relevant `engineering/design/**` documents, and [server/AGENTS.md](../../../server/AGENTS.md) or [web/AGENTS.md](../../../web/AGENTS.md) as
-  governance authority. When the scope includes `ai-plan/**`, also read and follow [engineering/AGENTS.md](../../../engineering/AGENTS.md). Treat module
+  governance authority. When the scope includes `engineering/**`, also read and follow [engineering/AGENTS.md](../../../engineering/AGENTS.md). Treat module
   descriptors, stable contracts, and `openapi/**` as their respective technical sources of truth.
 - Generated artifacts, page-local models, infrastructure manifests, and convenience wrappers are projections or
   implementation details unless an existing governance document explicitly makes them authoritative.
@@ -127,6 +127,6 @@ If no findings exist, say so explicitly and list residual architectural or valid
 - Do not redesign a working module only to make it resemble another pattern; require a concrete semantic,
   maintainability, or platform-extensibility benefit.
 - Do not create a second architecture document, decision registry, source-of-truth catalog, review gate, or recovery
-  path. Record decisions through the existing `ai-plan` and task closeout governance.
+  path. Record durable architecture decisions under `engineering/` and report outcomes through task closeout governance.
 - Do not treat this review as permission to bypass server/web contract, security, table, localization, comment, worktree,
   validation, commit, or closeout skills. Those authorities remain applicable when their triggers match.
