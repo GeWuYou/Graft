@@ -1,9 +1,5 @@
 <template>
-  <section
-    class="workbench-preview"
-    data-page-type="overview-dashboard"
-    :data-preview-scenario="props.preview ? 'fixed' : undefined"
-  >
+  <section class="dashboard-workbench" data-page-type="overview-dashboard">
     <page-header
       :title-key="pageTitleKey"
       :title-fallback="t(pageTitleKey)"
@@ -12,8 +8,8 @@
       compact
     >
       <template #actions>
-        <div class="workbench-preview__header-actions">
-          <time class="workbench-preview__updated-at" :datetime="props.generatedAt">
+        <div class="dashboard-workbench__header-actions">
+          <time class="dashboard-workbench__updated-at" :datetime="props.generatedAt">
             {{ t(updatedAtKey, { time: generatedAtLabel }) }}
           </time>
           <t-button variant="outline" theme="default" :loading="props.refreshing" @click="emit('refresh')">
@@ -32,7 +28,7 @@
       </template>
     </t-alert>
 
-    <div v-if="!props.ready && props.loading" class="workbench-preview__loading">
+    <div v-if="!props.ready && props.loading" class="dashboard-workbench__loading">
       <t-skeleton animation="gradient" :row-col="loadingRows" />
     </div>
 
@@ -500,7 +496,6 @@ const props = withDefaults(
     generatedAt: string;
     navigationLinks: DashboardQuickActionLink[];
     presentation: WorkbenchPresentation;
-    preview?: boolean;
     quickActionsEnabled?: boolean;
     loading?: boolean;
     ready?: boolean;
@@ -509,7 +504,6 @@ const props = withDefaults(
     retryingId?: string;
   }>(),
   {
-    preview: false,
     quickActionsEnabled: true,
     loading: false,
     ready: true,
@@ -533,16 +527,10 @@ const loadingRows = [
   { width: '100%', height: '180px' },
 ];
 const presentation = computed(() => props.presentation);
-const pageTitleKey = computed(() => (props.preview ? 'dashboard.previewWorkbench.title' : 'dashboard.page.title'));
-const pageDescriptionKey = computed(() =>
-  props.preview ? 'dashboard.previewWorkbench.description' : 'dashboard.page.description',
-);
-const updatedAtKey = computed(() =>
-  props.preview ? 'dashboard.previewWorkbench.updatedAt' : 'dashboard.page.lastUpdated',
-);
-const refreshLabelKey = computed(() =>
-  props.preview ? 'dashboard.previewWorkbench.refresh' : 'dashboard.actions.refresh',
-);
+const pageTitleKey = 'dashboard.page.title';
+const pageDescriptionKey = 'dashboard.page.description';
+const updatedAtKey = 'dashboard.page.lastUpdated';
+const refreshLabelKey = 'dashboard.actions.refresh';
 const attentionDistribution = computed(() => {
   const counts = presentation.value.operational.attentionStatusCounts;
   const key = counts.error
@@ -723,14 +711,14 @@ function itemDescription(item: PresentationItem) {
 <style scoped lang="less">
 @import '@/shared/components/card-surface.less';
 
-.workbench-preview {
+.dashboard-workbench {
   display: flex;
   flex-direction: column;
   gap: var(--graft-density-gap-16);
   min-width: 0;
 }
 
-.workbench-preview__header-actions {
+.dashboard-workbench__header-actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -738,16 +726,16 @@ function itemDescription(item: PresentationItem) {
   justify-content: flex-end;
 }
 
-.workbench-preview__updated-at {
+.dashboard-workbench__updated-at {
   color: var(--td-text-color-secondary);
   font: var(--td-font-body-large);
 }
 
-.workbench-preview :deep(.page-header__description) {
+.dashboard-workbench :deep(.page-header__description) {
   font: var(--td-font-body-large);
 }
 
-.workbench-preview__loading {
+.dashboard-workbench__loading {
   background: var(--td-bg-color-container);
   border: 1px solid var(--td-border-level-1-color);
   border-radius: var(--td-radius-large);

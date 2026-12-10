@@ -91,14 +91,7 @@ Evidence state 独立描述证据质量：
 
 ## 5. 预览边界
 
-Phase 1 通过 development-only `/mock/dashboard-preview` 验证信息架构。预览使用直接声明的固定 presentation scenario，不伪造生产 widget，也不调用生产 API。
-
-该路由：
-
-- 不进入服务端 menu、permission 或 OpenAPI。
-- 不替代 `/`。
-- 不成为第二套长期 shell 或 UI baseline。
-- 在正式首页采用获批设计并完成同等验收后删除。
+Phase 1 曾使用临时 development-only 预览路由验证信息架构，不进入服务端 menu、permission 或 OpenAPI，也不作为第二套长期 shell 或 UI baseline。正式首页 `/` 已收敛到统一工作台 surface，该临时预览路由、固定 presentation scenario 及专用 locale namespace 已清理移除，当前仅保留正式首页 `/` 作为唯一工作台展示面。
 
 ## 6. 生产演进
 
@@ -169,6 +162,5 @@ startup-immutable 数据，loader runtime fact 属于 `no cache`；不得新增 
 - announcement timeline 只呈现服务端真实记录；空结果隐藏 Recent Activity，loader 失败呈现 source-failed 证据而
   不是虚构公告。
 - 主题颜色来自 TDesign/Graft token；light、dark、brand 与 acrylic 设置均保持可读。
-- development preview 与正式首页使用同一 presentation surface；内容扩充完成并通过正式页人工视觉接受后，才删除
-  preview 路由、固定 scenario 和专用 locale namespace。
+- 正式首页 `/` 是唯一工作台 presentation surface；Phase 1 临时 preview 路由、固定 scenario 和专用 locale namespace 已移除。
 - 浏览器截图是 inspection evidence，视觉接受仍由人完成。
