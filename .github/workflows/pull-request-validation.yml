@@ -157,6 +157,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Python
@@ -172,6 +173,29 @@ jobs:
 
       - name: Run AI governance validator tests
         run: python3 -m unittest scripts/test_validate_ai_governance.py
+
+      - name: Validate code hygiene ratchet (file size, duplicates, monotonicity)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base_branch="${{ github.event.pull_request.base.ref }}"
+            git fetch --no-tags --prune origin "${base_branch}"
+            if git rev-parse --verify "refs/remotes/origin/${base_branch}" >/dev/null 2>&1; then
+              base_ref="$(git merge-base "refs/remotes/origin/${base_branch}" HEAD)"
+            else
+              base_ref="$(git merge-base FETCH_HEAD HEAD)"
+            fi
+          else
+            base_ref="HEAD~1"
+            if ! git rev-parse --verify "${base_ref}" >/dev/null 2>&1; then
+              base_ref="HEAD"
+            fi
+          fi
+          python3 scripts/hygiene_ratchet/check_hygiene_ratchet.py --mode static --check-monotonicity --base-ref "${base_ref}"
+
+      - name: Run code hygiene ratchet tests
+        run: python3 -m unittest scripts/hygiene_ratchet/test_check_hygiene_ratchet.py
 
       - name: Verify scoped validation and runtime artifact tooling
         run: python3 -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_server_ctrf_report.py scripts/test_runtime_failure_diagnostics.py scripts/test_scan_secrets.py scripts/test_check_suite.py scripts/test_ci_impact.py scripts/test_check_compose_parse.py
@@ -454,6 +478,9 @@ jobs:
       - name: Run repository backend lint stage
         working-directory: server
         run: go run ./cmd/graft validate backend --stage lint
+
+      - name: Enforce server dead-code ratchet
+        run: python3 scripts/hygiene_ratchet/check_hygiene_ratchet.py --mode server-deadcode
 
   server-lint-audit:
     name: Server Lint Audit
