@@ -174,10 +174,31 @@ jobs:
         run: python3 -m unittest scripts/test_validate_ai_governance.py
 
       - name: Verify scoped validation and runtime artifact tooling
-        run: python3 -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_server_ctrf_report.py scripts/test_runtime_failure_diagnostics.py scripts/test_scan_secrets.py scripts/test_check_suite.py scripts/test_ci_impact.py
+        run: python3 -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_server_ctrf_report.py scripts/test_runtime_failure_diagnostics.py scripts/test_scan_secrets.py scripts/test_check_suite.py scripts/test_ci_impact.py scripts/test_check_compose_parse.py
 
       - name: Run repository skill-local tests
         run: python3 scripts/run_skill_tests.py
+
+  compose-parse-check:
+    name: Compose Parse-Only Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Validate Compose stacks offline (parse-only)
+        run: python3 scripts/check_compose_parse.py
+
+      - name: Run Compose parse-only gate tests
+        run: python3 -m unittest scripts/test_check_compose_parse.py
 
   # Group: web and server validation ----------------------------------------
   web-check:
@@ -749,7 +770,7 @@ jobs:
   required-checks:
     name: Required checks passed
     if: always()
-    needs: [line-ending-check, secret-scan, contract-governance-check, contract-drift-report, ai-governance-check, web-check, cross-boundary-contract-freshness, openapi-breaking-check, migration-bootstrap, server-lint, server-lint-audit, server-build-test, local-runtime-acceptance]
+    needs: [line-ending-check, secret-scan, contract-governance-check, contract-drift-report, ai-governance-check, compose-parse-check, web-check, cross-boundary-contract-freshness, openapi-breaking-check, migration-bootstrap, server-lint, server-lint-audit, server-build-test, local-runtime-acceptance]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
