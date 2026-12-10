@@ -2,15 +2,6 @@
 
 核对日期：2026-12-10。依据当前 `main` 源码与旧 `ai-plan/public/` 主题的目标、约束和未闭环验收筛选；不继承历史 PR 编号、分支名、恢复点编号或命令流水。各项状态与启动条件在条目中独立维护。
 
-## 首页工作台人工视觉验收与开发预览清理
-
-状态：blocked（等待主检出区人工视觉确认）。
-
-- 生产首页 `/` 与开发预览 `/mock/dashboard-preview` 均已切换为统一工作台布局并通过自动化/机器浏览器检查，但仍需维护者在主检出区实机预览确认主观视觉与信息层级。
-- 人工确认通过后，删除开发预览路由 `/mock/dashboard-preview` 及其隔离边界内的固定场景数据。
-- 增量类型化 Attention 契约（additive typed attention contract）保持 `deferred`，待出现明确跨模块告警展示需求时再单独立项。
-- 依据：`web/src/modules/dashboard/`、`server/internal/dashboard/`、`engineering/design/architecture/首页工作台与Dashboard贡献设计.md`。
-
 ## 校验与交付工具主检出区实测
 
 状态：planned。
@@ -49,6 +40,7 @@
 
 以下方向在旧主题中仍有远期阶段，均标记为 `deferred`，不作为默认活跃队列；未来出现真实业务需求时直接对照当前源码与对应设计/路线图重新立项：
 
+- **首页工作台增量类型化 Attention 契约**：additive typed attention contract 保持 `deferred`，待出现明确跨模块告警展示需求时再单独立项。依据：`web/src/modules/dashboard/`、`server/internal/dashboard/`、`engineering/design/architecture/首页工作台与Dashboard贡献设计.md`。
 - **Build Domain v2 远期阶段**：Phase 4（制品晋升、OCI 供应链证据、远端/分布式构建器）、Phase 9C/9D（Kubernetes/BuildKit/Kaniko provider 适配器与独立凭证权威）。依据：`engineering/design/architecture/build-domain-v2.md`、`engineering/roadmap/build-domain-v2.md`。
 - **Compose 项目管理与远端宿主边界**：多主机/远端宿主边界决策、项目活动归属与草稿/发布/克隆生命周期收口。依据：`server/modules/project/`、`server/modules/deployment/`。
 - **破坏性操作外部任务与收口**：存量外部销毁任务按需逐步接入统一销毁回执契约。依据：`engineering/roadmap/消除性操作契约收敛实施计划.md`。
@@ -57,6 +49,7 @@
 
 ## 已落地约束与不再续作的旧事务
 
+- **首页工作台收敛与开发预览清理**：正式首页 `/` 已收敛到统一工作台，临时开发预览路由、固定场景数据与专用 locale 命名空间已移除。
 - **运行时诊断投影与有界自动恢复**：已在主线完成全部实现与隔离探针验收（含 agent 恢复续跑与预算耗尽收敛）；拆分出的过期租约续租/取材/结果/日志状态码缺陷由独立 Issue `#393` 跟踪，不重启旧主题。
 - **本地化权威、主题预设治理、任务提交原子化、网络连通性诊断、配置治理、迁移治理、运行时组合治理、跨边界契约投影、TanStack Query 迁移、保存视图与平台能力健康**：均已落地主线；其长期约束保留在对应源码、测试与 `engineering/design/` 规范中，不再维护独立任务追踪目录。
 - **历史任务留痕**：旧 `ai-plan/public/**` 归档与过程记录保留在 Git 历史中，不再作为当前任务队列或治理真值。

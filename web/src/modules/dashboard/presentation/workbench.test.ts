@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { DASHBOARD_PREVIEW_PRESENTATION, DASHBOARD_PREVIEW_SCENARIO } from './preview-workbench';
 import {
   EVIDENCE_STATE,
   PRESENTATION_STATUS,
@@ -11,7 +10,63 @@ import {
   projectWorkbenchScenario,
   sortPresentationItems,
   type WorkbenchAction,
+  type WorkbenchScenario,
 } from './workbench';
+
+const sampleScenario: WorkbenchScenario = {
+  generatedAt: '2026-08-17T03:20:00.000Z',
+  operational: { enabledModules: 22, failedTasks: 0, highRiskEvents: 0 },
+  items: [
+    {
+      id: 'access-log-source',
+      region: 'attention',
+      status: PRESENTATION_STATUS.WARNING,
+      evidenceState: EVIDENCE_STATE.SOURCE_FAILED,
+      titleKey: 'access-log.title',
+      descriptionKey: 'access-log.description',
+      actionable: true,
+      sourceMetadata: { loadStatus: 'error', displayState: 'critical', priority: 'critical' },
+    },
+    {
+      id: 'outbound-network',
+      region: 'attention',
+      status: PRESENTATION_STATUS.UNKNOWN,
+      evidenceState: EVIDENCE_STATE.MISSING,
+      titleKey: 'outbound.title',
+      descriptionKey: 'outbound.description',
+      actionable: true,
+      sourceMetadata: { loadStatus: 'normal', displayState: 'critical', priority: 'critical' },
+    },
+    {
+      id: 'health-postgresql',
+      region: 'health',
+      status: PRESENTATION_STATUS.HEALTHY,
+      evidenceState: EVIDENCE_STATE.CONFIRMED,
+      titleKey: 'postgres.title',
+      descriptionKey: 'postgres.description',
+    },
+  ],
+  quickActions: [
+    {
+      id: 'build',
+      iconKey: 'build',
+      kind: 'action',
+      titleKey: 'build.title',
+      descriptionKey: 'build.description',
+      route: '/build/jobs/create',
+      showOnHome: true,
+    },
+    {
+      id: 'audit',
+      iconKey: 'audit-trail',
+      kind: 'navigation',
+      titleKey: 'audit.title',
+      descriptionKey: 'audit.description',
+      route: '/audit/logs',
+      showOnHome: false,
+    },
+  ],
+};
 
 function item(id: string, status: PresentationItem['status'], occurredAt?: string): PresentationItem {
   return {
@@ -72,8 +127,9 @@ describe('dashboard workbench presentation model', () => {
   });
 
   it('does not let legacy loader or display metadata override explicit presentation status', () => {
-    const accessLog = DASHBOARD_PREVIEW_SCENARIO.items.find(({ id }) => id === 'access-log-source');
-    const outbound = DASHBOARD_PREVIEW_SCENARIO.items.find(({ id }) => id === 'outbound-network');
+    const presentation = projectWorkbenchScenario(sampleScenario);
+    const accessLog = presentation.attention.find(({ id }) => id === 'access-log-source');
+    const outbound = presentation.attention.find(({ id }) => id === 'outbound-network');
 
     expect(accessLog).toMatchObject({
       status: PRESENTATION_STATUS.WARNING,
@@ -89,24 +145,24 @@ describe('dashboard workbench presentation model', () => {
   });
 
   it('keeps evidence state independent from severity and filters attention by explicit semantics', () => {
-    const presentation = projectWorkbenchScenario(DASHBOARD_PREVIEW_SCENARIO);
+    const presentation = projectWorkbenchScenario(sampleScenario);
 
-    expect(presentation.attention).toHaveLength(6);
-    expect(presentation.attention.filter(({ status }) => status === PRESENTATION_STATUS.WARNING)).toHaveLength(3);
-    expect(presentation.attention.filter(({ status }) => status === PRESENTATION_STATUS.UNKNOWN)).toHaveLength(3);
+    expect(presentation.attention).toHaveLength(2);
+    expect(presentation.attention.filter(({ status }) => status === PRESENTATION_STATUS.WARNING)).toHaveLength(1);
+    expect(presentation.attention.filter(({ status }) => status === PRESENTATION_STATUS.UNKNOWN)).toHaveLength(1);
     expect(
       presentation.attention.filter(({ evidenceState }) => evidenceState === EVIDENCE_STATE.SOURCE_FAILED),
-    ).toHaveLength(3);
+    ).toHaveLength(1);
     expect(presentation.attention.filter(({ evidenceState }) => evidenceState === EVIDENCE_STATE.MISSING)).toHaveLength(
-      3,
+      1,
     );
-    expect(presentation.operational.needsReview).toBe(6);
+    expect(presentation.operational.needsReview).toBe(2);
     expect(presentation.operational.attentionStatusCounts.error).toBe(0);
   });
 
   it('rejects healthy or error claims without confirmed evidence', () => {
     const invalidScenario = {
-      ...DASHBOARD_PREVIEW_SCENARIO,
+      ...sampleScenario,
       items: [
         presentationItem({
           id: 'unconfirmed-healthy',
@@ -122,7 +178,7 @@ describe('dashboard workbench presentation model', () => {
 
   it('rejects unknown status when evidence claims a confirmed result', () => {
     const invalidScenario = {
-      ...DASHBOARD_PREVIEW_SCENARIO,
+      ...sampleScenario,
       items: [
         presentationItem({
           id: 'confirmed-unknown',
@@ -168,36 +224,6 @@ describe('dashboard workbench presentation model', () => {
     expect(presentationStatusFromRequestAttentionKind('slow-request')).toBe(PRESENTATION_STATUS.WARNING);
   });
 
-  it('contains no invented error in the fixed design-validation scenario', () => {
-    expect(DASHBOARD_PREVIEW_PRESENTATION.operational.attentionStatusCounts).toMatchObject({
-      error: 0,
-      warning: 3,
-      unknown: 3,
-      info: 0,
-      healthy: 0,
-    });
-  });
-
-  it('keeps the fixed preview intentionally long and covers the new bounded presentation regions', () => {
-    expect(DASHBOARD_PREVIEW_PRESENTATION.attention).toHaveLength(6);
-    expect(DASHBOARD_PREVIEW_PRESENTATION.health).toHaveLength(5);
-    expect(DASHBOARD_PREVIEW_PRESENTATION.activity).toEqual([]);
-    expect(DASHBOARD_PREVIEW_PRESENTATION.metricGroups[0]?.metrics).toHaveLength(3);
-    expect(DASHBOARD_PREVIEW_PRESENTATION.contextLinkGroups).toEqual([]);
-    expect(DASHBOARD_PREVIEW_PRESENTATION.quickActions).toHaveLength(6);
-    expect(DASHBOARD_PREVIEW_PRESENTATION.moduleCoverage).toEqual({
-      registeredModules: 24,
-      enabledModules: 22,
-      degradedModules: 1,
-      normalContributionSources: 8,
-      failedContributionSources: 1,
-    });
-    expect(DASHBOARD_PREVIEW_PRESENTATION.resourceSummary).toMatchObject({
-      state: 'loaded',
-      overview: { runningContainers: 8, abnormalContainers: 1 },
-    });
-  });
-
   it('supplies stable empty defaults for optional extended regions', () => {
     const presentation = projectWorkbenchScenario({
       generatedAt: '2026-08-17T03:20:00.000Z',
@@ -220,8 +246,8 @@ describe('dashboard workbench presentation model', () => {
 
   it('selects home quick actions from presentation intent without imposing a fixed item count', () => {
     const scenario = {
-      ...DASHBOARD_PREVIEW_SCENARIO,
-      quickActions: DASHBOARD_PREVIEW_SCENARIO.quickActions.map((action) => ({ ...action, showOnHome: true })),
+      ...sampleScenario,
+      quickActions: sampleScenario.quickActions.map((action) => ({ ...action, showOnHome: true })),
     };
 
     expect(projectWorkbenchScenario(scenario).homeQuickActions).toHaveLength(scenario.quickActions.length);

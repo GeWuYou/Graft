@@ -3,14 +3,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, inject, type InjectionKey, nextTick, type PropType, provide, ref } from 'vue';
 
 import { BUILD_ROUTE_PATH } from '@/modules/build/contract/paths';
+import { CONTAINER_ROUTE_PATH } from '@/modules/container/contract/paths';
+import { MONITOR_ROUTE_PATH } from '@/modules/monitor/contract/paths';
+import { SCHEDULED_TASK_ROUTE_PATH } from '@/modules/scheduled-task/contract/paths';
 
 import enUS from '../../locales/en-US.json';
 import zhCN from '../../locales/zh-CN.json';
-import { DASHBOARD_PREVIEW_PRESENTATION } from '../../presentation/preview-workbench';
 import {
+  EVIDENCE_STATE,
+  PRESENTATION_STATUS,
   type PresentationItem,
   projectWorkbenchScenario,
   type WorkbenchPresentation,
+  type WorkbenchResourceHotspot,
 } from '../../presentation/workbench';
 import DashboardWorkbench from './DashboardWorkbench.vue';
 import componentSource from './DashboardWorkbench.vue?raw';
@@ -154,19 +159,144 @@ const statusStub = defineComponent({
   },
 });
 
+const inputStub = defineComponent({
+  name: 'InputStub',
+  props: { modelValue: { type: String, default: '' }, placeholder: { type: String, default: '' } },
+  emits: ['update:modelValue'],
+  setup(props, { emit }) {
+    return () =>
+      h('input', {
+        value: props.modelValue,
+        placeholder: props.placeholder,
+        onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value),
+      });
+  },
+});
+
+const SAMPLE_TIMESTAMP = '2026-08-17T03:20:00.000Z';
+
+function makeHotspot(id: string, name: string, cpuPercent: number, memoryPercent: number): WorkbenchResourceHotspot {
+  return {
+    id,
+    name,
+    shortId: `${id}-01`,
+    image: `graft/${id}:latest`,
+    state: 'running',
+    health: 'healthy',
+    restartCount: 0,
+    cpuPercent,
+    memoryPercent,
+    memoryUsageBytes: 674_309_120,
+    memoryLimitBytes: 2_147_483_648,
+    collectedAt: SAMPLE_TIMESTAMP,
+  };
+}
+
 const emptyPresentation = projectWorkbenchScenario({
-  generatedAt: '2026-08-17T03:20:00.000Z',
+  generatedAt: SAMPLE_TIMESTAMP,
   operational: { enabledModules: 0, failedTasks: 0, highRiskEvents: 0 },
   items: [],
   quickActions: [],
 });
 
+const baseWorkbenchPresentation = projectWorkbenchScenario({
+  generatedAt: SAMPLE_TIMESTAMP,
+  operational: { enabledModules: 22, failedTasks: 0, highRiskEvents: 0 },
+  items: [
+    ...Array.from({ length: 3 }, (_, idx) => ({
+      id: idx === 0 ? 'access-log-source' : `access-log-source-${idx}`,
+      region: 'attention' as const,
+      status: PRESENTATION_STATUS.WARNING,
+      evidenceState: EVIDENCE_STATE.SOURCE_FAILED,
+      titleKey: 'dashboard.workbench.sourceUnavailable.title',
+      descriptionKey: 'dashboard.workbench.sourceUnavailable.description',
+    })),
+    ...Array.from({ length: 3 }, (_, idx) => ({
+      id: idx === 0 ? 'outbound-network' : `outbound-network-${idx}`,
+      region: 'attention' as const,
+      status: PRESENTATION_STATUS.UNKNOWN,
+      evidenceState: EVIDENCE_STATE.MISSING,
+      titleKey: 'dashboard.workbench.sourceUnavailable.title',
+      descriptionKey: 'dashboard.workbench.sourceUnavailable.description',
+    })),
+    ...Array.from({ length: 5 }, (_, idx) => ({
+      id: idx === 0 ? 'health-postgresql' : `health-service-${idx}`,
+      region: 'health' as const,
+      status: PRESENTATION_STATUS.HEALTHY,
+      evidenceState: EVIDENCE_STATE.CONFIRMED,
+      titleKey: 'dashboard.workbench.health.title',
+      descriptionKey: 'dashboard.workbench.health.description',
+    })),
+  ],
+  moduleCoverage: {
+    registeredModules: 24,
+    enabledModules: 22,
+    degradedModules: 1,
+    normalContributionSources: 8,
+    failedContributionSources: 1,
+  },
+  metricGroups: [
+    {
+      id: 'metric-group:scheduler:scheduler.task-attention',
+      titleKey: 'dashboard.widget.schedulerTaskAttention.title',
+      sourceWidgetId: 'scheduler.task-attention',
+      metrics: [
+        {
+          key: 'running',
+          labelKey: 'dashboard.widget.schedulerTaskAttention.running',
+          value: '2',
+          tone: 'info',
+          route: SCHEDULED_TASK_ROUTE_PATH.LIST,
+        },
+      ],
+    },
+  ],
+  resourceSummary: {
+    state: 'loaded',
+    route: MONITOR_ROUTE_PATH.OBSERVABILITY_OVERVIEW,
+    overview: {
+      abnormalContainers: 1,
+      collectedAt: SAMPLE_TIMESTAMP,
+      cpuTotalPercent: 14.6,
+      memoryTotalLimitBytes: 8_589_934_592,
+      memoryTotalPercent: 42.1,
+      memoryTotalUsageBytes: 3_616_776_192,
+      runningContainers: 8,
+    },
+    topCpu: [makeHotspot('api', 'graft-api', 8.2, 31.4)],
+    topMemory: [makeHotspot('postgres', 'graft-postgres', 2.3, 48.6)],
+    anomalies: [
+      {
+        ...makeHotspot('worker', 'graft-worker', 1.7, 12.8),
+        route: CONTAINER_ROUTE_PATH.DETAIL.replace(':id', 'worker'),
+        state: 'restarting',
+        health: 'unhealthy',
+        restartCount: 4,
+        status: 'Restarting (4)',
+        reasonCode: 'state.restarting',
+        reasonLabel: null,
+      },
+    ],
+  },
+  quickActions: [
+    {
+      id: 'create-build',
+      iconKey: 'build',
+      kind: 'action',
+      titleKey: 'dashboard.workbench.quickActions.title',
+      descriptionKey: 'dashboard.workbench.quickActions.drawerTitle',
+      route: BUILD_ROUTE_PATH.CREATE,
+      showOnHome: true,
+    },
+  ],
+});
+
 const workbenchWithContextLinks: WorkbenchPresentation = {
-  ...DASHBOARD_PREVIEW_PRESENTATION,
+  ...baseWorkbenchPresentation,
   contextLinkGroups: [
     {
       id: 'context-link-group:build:recent-jobs',
-      titleKey: 'dashboard.previewWorkbench.quickActions.createBuild.title',
+      titleKey: 'dashboard.workbench.quickActions.title',
       sourceWidgetId: 'build.recent-jobs',
       links: Array.from({ length: 8 }, (_, index) => ({
         key: index === 0 ? 'build-jobs' : `build-jobs-${index}`,
@@ -181,10 +311,9 @@ const workbenchWithContextLinks: WorkbenchPresentation = {
 function mountWorkbench(overrides: Partial<InstanceType<typeof DashboardWorkbench>['$props']> = {}) {
   return mount(DashboardWorkbench, {
     props: {
-      generatedAt: DASHBOARD_PREVIEW_PRESENTATION.generatedAt,
+      generatedAt: SAMPLE_TIMESTAMP,
       navigationLinks: [],
       presentation: workbenchWithContextLinks,
-      preview: true,
       ...overrides,
     },
     global: {
@@ -194,7 +323,7 @@ function mountWorkbench(overrides: Partial<InstanceType<typeof DashboardWorkbenc
         TCard: surfaceStub,
         TCollapse: collapseStub,
         TCollapsePanel: collapsePanelStub,
-        TInput: surfaceStub,
+        TInput: inputStub,
         TList: surfaceStub,
         TListItem: surfaceStub,
         TSkeleton: surfaceStub,
@@ -363,7 +492,7 @@ describe('DashboardWorkbench', () => {
 
   it('preserves loading, error, and empty feedback boundaries', () => {
     const loading = mountWorkbench({ loading: true, ready: false, presentation: emptyPresentation });
-    expect(loading.find('.workbench-preview__loading').exists()).toBe(true);
+    expect(loading.find('.dashboard-workbench__loading').exists()).toBe(true);
     expect(loading.find('[data-first-screen-region]').exists()).toBe(false);
 
     const failed = mountWorkbench({
@@ -378,6 +507,40 @@ describe('DashboardWorkbench', () => {
       'translated:dashboard.workbench.attention.empty',
     );
     expect(empty.find('.workbench-surface--resources').exists()).toBe(false);
+  });
+
+  it('keeps warning/unknown semantics distinct from error and filters drawer navigation entries', async () => {
+    const wrapper = mountWorkbench({
+      navigationLinks: [
+        {
+          id: 'build-jobs',
+          module_key: 'build',
+          title: 'Build Jobs',
+          group: 'Build',
+          icon: 'build',
+          route_location: BUILD_ROUTE_PATH.JOBS,
+          order: 1,
+        },
+        {
+          id: 'access-logs',
+          module_key: 'access-log',
+          title: 'Access Logs',
+          group: 'Observability',
+          icon: 'access-log',
+          route_location: '/logs/access',
+          order: 2,
+        },
+      ],
+    });
+    expect(wrapper.get('[data-attention-id="access-log-source"]').classes()).toContain('attention-row--warning');
+    expect(wrapper.get('[data-attention-id="outbound-network"]').classes()).toContain('attention-row--unknown');
+    expect(wrapper.find('.attention-row--error').exists()).toBe(false);
+    expect(wrapper.find('.health-row--emphasized').exists()).toBe(false);
+
+    await wrapper.get('input').setValue('logs');
+    expect(wrapper.findAll('.quick-entry-drawer__navigation-item')).toHaveLength(1);
+    expect(wrapper.text()).toContain('Access Logs');
+    expect(wrapper.text()).not.toContain('Build Jobs');
   });
 
   it('keeps new locale keys in parity and uses only token-driven component styling', () => {

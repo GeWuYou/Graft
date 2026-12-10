@@ -305,9 +305,9 @@ describe('permission restricted session guard', () => {
 
     await beforeEach(
       {
-        path: '/mock/dashboard-preview',
-        fullPath: '/mock/dashboard-preview',
-        name: 'DevelopmentDashboardWorkbenchPreview',
+        path: '/mock/platform/updates',
+        fullPath: '/mock/platform/updates',
+        name: 'DevelopmentUpdatePreview',
         query: {},
       },
       { path: '/', fullPath: '/', query: {} },
@@ -326,9 +326,9 @@ describe('permission restricted session guard', () => {
 
     await beforeEach(
       {
-        path: '/mock/dashboard-preview',
-        fullPath: '/mock/dashboard-preview',
-        name: 'DevelopmentDashboardWorkbenchPreview',
+        path: '/mock/platform/updates',
+        fullPath: '/mock/platform/updates',
+        name: 'DevelopmentUpdatePreview',
         query: {},
       },
       { path: '/', fullPath: '/', query: {} },

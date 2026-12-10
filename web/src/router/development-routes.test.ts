@@ -1,25 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { localizeRouteTitleKey } from '@/utils/route/title';
-
 import { developmentRouterList as developmentRoutes } from './development-routes.development';
 import { developmentRouterList as releaseRoutes } from './development-routes.release';
 
 describe('development-only routes', () => {
-  it('registers the dashboard preview only in the development route list', () => {
-    const previewShell = developmentRoutes.find(({ path }) => path === '/mock/dashboard-preview');
-    const preview = previewShell?.children?.find(({ path }) => path === '');
+  it('registers remaining development previews only in the development route list', () => {
+    expect(developmentRoutes.some(({ path }) => path === '/mock/dashboard-preview')).toBe(false);
 
-    expect(previewShell?.name).toBe('DevelopmentDashboardWorkbenchPreviewShell');
-    expect(preview?.name).toBe('DevelopmentDashboardWorkbenchPreview');
-    expect(preview?.meta).toMatchObject({
-      hidden: true,
-      hiddenBreadcrumb: true,
-      keepAlive: false,
-      pageKind: 'overview',
-      semanticTitle: localizeRouteTitleKey('dashboard.previewWorkbench.routeTitle'),
-      tabTitle: localizeRouteTitleKey('dashboard.previewWorkbench.routeTitle'),
-    });
+    const updatePreviewShell = developmentRoutes.find(({ path }) => path === '/mock');
+    const updatePreview = updatePreviewShell?.children?.find(({ path }) => path === 'platform/updates');
+
+    expect(updatePreviewShell?.name).toBe('DevelopmentUpdatePreviewShell');
+    expect(updatePreview?.name).toBe('DevelopmentUpdatePreview');
+    expect(updatePreview?.meta).toMatchObject({ hidden: true });
     expect(releaseRoutes).toEqual([]);
   });
 });
