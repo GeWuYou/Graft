@@ -4,8 +4,8 @@ This directory stores the canonical notification and announcement domain design 
 
 ## Canonical Docs
 
-- `通知中心设计.md`
-- `公告中心设计.md`
+- [通知中心设计.md](通知中心设计.md)
+- [公告中心设计.md](公告中心设计.md)
 
 ## Intended Scope
 

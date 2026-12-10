@@ -24,3 +24,10 @@ These are the first-stage built-in page masters, not the full page-type universe
 - Prefer TDesign Vue Next primitives.
 - Keep colors token-driven and state-driven.
 - Do not treat starter/demo pages as production truth.
+
+## Document Index
+
+- [auth.md](auth.md)
+- [list-form-detail.md](list-form-detail.md)
+- [overview-dashboard.md](overview-dashboard.md)
+- [shell.md](shell.md)

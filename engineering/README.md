@@ -10,7 +10,7 @@
 - [design/](design/README.md)：仓库级长期架构、领域设计、治理规范与架构决策（`design/decisions/ADR-XXX-*.md`）。
 - [roadmap/](roadmap/README.md)：仓库级分阶段实施路线与[保留的后续事项](roadmap/retained-followups.md)。
 - [lessons/](lessons/README.md)：跨任务可复用的稳定经验（后端、前端、迁移、治理）。
-- `templates/adr/`：新建 ADR 的最小起始模板。
+- [templates/](templates/README.md)：新建 ADR 等长期工程文档的最小起始模板。
 
 ## 与其他目录的边界
 

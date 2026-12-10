@@ -1,0 +1,36 @@
+name: Docs External Links Patrol
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external-link-patrol:
+    name: External Docs Link Patrol
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Check external documentation links (non-blocking scheduled patrol)
+        run: python3 scripts/check_docs_integrity.py --mode external --output-json /tmp/docs-external-links.json
+
+      - name: Upload external link patrol report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: docs-external-links-report
+          path: /tmp/docs-external-links.json
+          if-no-files-found: ignore

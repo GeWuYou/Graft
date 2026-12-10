@@ -51,6 +51,11 @@ backend buildtest 先运行 OpenAPI bundle）；`--deadline-seconds` 是进程�
 防回潮基线 `scripts/hygiene_ratchet/baseline.json`；基线受单调性门禁约束，只允许通过 `--tighten` 收敛而禁止放宽，
 显式忽略标记须采用带 `reason=<说明>` 的 `graft-hygiene:ignore-*` 注释。
 
+`just check-docs`（`scripts/check_docs_integrity.py --mode offline`）作为合并门禁，校验 `docs/` 与
+`engineering/` 目录索引完整性（每个含 Markdown 的目录均须由 `README.md` 链接其全部直接子文档与子目录）以及离线本地链接和锚点；
+外链巡检（`--mode external`）由独立计划任务 `.github/workflows/docs-external-links.yml` 定时执行，不阻塞 PR 合并。
+只读 CLI 诊断与预检约定见 [cli-diagnose-preflight.md](cli-diagnose-preflight.md)。
+
 ## Bun workspace 与 Turbo
 
 根 `package.json`、`bun.lock` 统一管理 JavaScript 依赖，`bun install --frozen-lockfile` 在根目录执行。

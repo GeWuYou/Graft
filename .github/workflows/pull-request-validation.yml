@@ -197,6 +197,12 @@ jobs:
       - name: Run code hygiene ratchet tests
         run: python3 -m unittest scripts/hygiene_ratchet/test_check_hygiene_ratchet.py
 
+      - name: Validate documentation index and offline links
+        run: python3 scripts/check_docs_integrity.py --mode offline
+
+      - name: Run documentation integrity validator tests
+        run: python3 -m unittest scripts/test_check_docs_integrity.py
+
       - name: Verify scoped validation and runtime artifact tooling
         run: python3 -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_server_ctrf_report.py scripts/test_runtime_failure_diagnostics.py scripts/test_scan_secrets.py scripts/test_check_suite.py scripts/test_ci_impact.py scripts/test_check_compose_parse.py
 

@@ -260,6 +260,16 @@ def make_plan(
         checks.append(Check("compose-parse", [sys.executable, "-B", "scripts/check_compose_parse.py"]))
         for name in compose_yamls:
             coverage[name].append("compose-parse")
+    doc_markdowns = [
+        name for name in names
+        if name.endswith(".md") and (
+            name.startswith(("docs/", "engineering/")) or name in ("README.md", "README.zh-CN.md")
+        )
+    ]
+    if doc_markdowns and (root / "scripts/check_docs_integrity.py").is_file():
+        checks.append(Check("docs-integrity", [sys.executable, "-B", "scripts/check_docs_integrity.py", "--mode", "offline"]))
+        for name in doc_markdowns:
+            coverage[name].append("docs-integrity")
     unique_checks: list[Check] = []
     seen_commands: set[tuple[str, tuple[str, ...]]] = set()
     for check in checks:

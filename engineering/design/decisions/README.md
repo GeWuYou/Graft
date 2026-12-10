@@ -28,3 +28,25 @@ execution lease, server no-socket and independent Update Controller boundary bef
 - [ADR-028: Risk-Based Agent Guidance](ADR-028-risk-based-agent-guidance.md)
 
 [ADR-029](ADR-029-local-application-operations.md) defines local application operations and phased engineering governance.
+
+## ADR Index
+
+- [ADR-001](ADR-001-ai-plan-authority-and-metadata-model.md)
+- [ADR-002](ADR-002-ai-plan-lifecycle-and-archive-model.md)
+- [ADR-003](ADR-003-work-intake-and-bootstrap-model.md)
+- [ADR-004](ADR-004-task-runtime-state-machine.md)
+- [ADR-005](ADR-005-mcp-runtime-contract-and-transport-boundary.md)
+- [ADR-006](ADR-006-platform-self-update-compose-runner.md)
+- [ADR-007](ADR-007-compose-update-policy-reset.md)
+- [ADR-008](ADR-008-deployment-runtime-context.md)
+- [ADR-009](ADR-009-self-update-controller-state-authority.md)
+- [ADR-020](ADR-020-configuration-governance-schema.md)
+- [ADR-021](ADR-021-network-connectivity-diagnostics.md)
+- [ADR-022](ADR-022-task-submission-materialization.md)
+- [ADR-023](ADR-023-runtime-target-agent-trust-model.md)
+- [ADR-024](ADR-024-runtime-target-agent-delivery-grant-binding.md)
+- [ADR-025](ADR-025-provider-oriented-project-layout.md)
+- [ADR-026](ADR-026-docker-runtime-agent-execution-boundary.md)
+- [ADR-027](ADR-027-hybrid-dag-multi-agent-dispatch.md)
+- [ADR-028](ADR-028-risk-based-agent-guidance.md)
+- [ADR-029](ADR-029-local-application-operations.md)

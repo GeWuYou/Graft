@@ -327,3 +327,12 @@ class LocalValidationTests(unittest.TestCase):
         self.assertIn("compose-parse", [check["name"] for check in plan["checks"]])
         selection = {item["file"]: item for item in plan["selection"]}
         self.assertIn("compose-parse", selection["compose.yml"]["covered_by"])
+
+    def test_docs_markdown_schedules_docs_integrity_when_script_exists(self):
+        self.write("scripts/check_docs_integrity.py", "# stub\n")
+        self.write("docs/guide.md", "# Guide\n")
+        plan = make_plan(self.root, ["docs/guide.md"], [])
+        self.assertEqual(plan["gaps"], [])
+        self.assertIn("docs-integrity", [check["name"] for check in plan["checks"]])
+        selection = {item["file"]: item for item in plan["selection"]}
+        self.assertIn("docs-integrity", selection["docs/guide.md"]["covered_by"])

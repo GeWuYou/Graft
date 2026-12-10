@@ -8,17 +8,17 @@ for phased implementation sequencing; do not create task-local tracking or recov
 
 ## Directory Map
 
-- `architecture/`
+- [architecture/](architecture/README.md)
   - Repository-wide baseline architecture, module model, and shell structure.
-- `governance/`
+- [governance/](governance/README.md)
   - Long-lived rules, guardrails, and authority models.
-- `domains/`
+- [domains/](domains/README.md)
   - Capability-specific design documents grouped by bounded domain.
-- `release/`
+- [release/](release/README.md)
   - Release-policy and upgrade-policy design.
-- `decisions/`
+- [decisions/](decisions/README.md)
   - ADRs that converge later governance or migration batches.
-- `graft-design-system/`
+- [graft-design-system/](graft-design-system/README.md)
   - Reusable page-template references for Graft frontend work.
 
 ## Routing Rules

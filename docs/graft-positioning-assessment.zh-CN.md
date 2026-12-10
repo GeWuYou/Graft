@@ -99,7 +99,7 @@ Agent 的 `loadComposeProject` 将 SDK stdout/stderr 设为 `io.Discard`，多�
 
 首次修复快照 `00e985dd4c251e8ee9a0cafb15283606f8469456` 使 Compose up 开始实际创建容器，但探针最初只凭 stop Task 的 `success` 判断停止完成。随后独立 inspect 发现容器仍在运行，重新提交 stop 也得到相同结果。实际容器只有 SDK 生成的 config-hash、container-number 等标签，缺少 Project、Service 和 Oneoff 归属字段。该证据证明既有探针对引擎最终状态的覆盖不足。[提供方加载边界](../server/agents/docker-runtime-agent/internal/provider.go)、[强化后的真实状态断言](../scripts/validate_docker_isolated.py)
 
-`loadComposeDefinition` 原先直接返回 `LoadProject` 结果。Compose CLI 在其加载阶段准备的服务 CustomLabels 没有由嵌入式调用者补齐，SDK 按项目标签查找停止对象时得到空集合，因而 stop 可以成功返回而没有停止容器。升级前的 v2 调用路径也存在这一加载缺口。修复在受控加载边界补齐项目、服务、工作区、配置文件与普通容器标识，归属标签优先于用户声明的冲突值。最小回归先复现 Task 成功与引擎状态不一致，再要求 up 的 Running=true、stop 的 Running=false，以及容器 restart 的 StartedAt 实际变化。[标签回归](../server/agents/docker-runtime-agent/internal/provider_compose_labels_test.go)、[问题 #347](https://github.com/GeWuYou/Graft/issues/347)
+`loadComposeDefinition` 原先直接返回 `LoadProject` 结果。Compose CLI 在其加载阶段准备的服务 CustomLabels 没有由嵌入式调用者补齐，SDK 按项目标签查找停止对象时得到空集合，因而 stop 可以成功返回而没有停止容器。升级前的 v2 调用路径也存在这一加载缺口。修复在受控加载边界补齐项目、服务、工作区、配置文件与普通容器标识，归属标签优先于用户声明的冲突值。最小回归先复现 Task 成功与引擎状态不一致，再要求 up 的 Running=true、stop 的 Running=false，以及容器 restart 的 StartedAt 实际变化。[标签回归](../server/internal/dockerexecution/provider_compose_labels_test.go)、[问题 #347](https://github.com/GeWuYou/Graft/issues/347)
 
 最终快照验证了新建 Compose 资源的核心归属标签、实际启停和最终引擎状态。嵌入式 SDK 的 ComposeVersion 当前为空字符串，版本标签沿用上游字段，运行源码身份由构建记录和镜像源码标签证明。标签修复对新建或经过受控重建的资源生效。现场旧版创建的无归属标签实例需要在核对应用归属、工作区和持久卷后，由操作人安排受控重建。
 
