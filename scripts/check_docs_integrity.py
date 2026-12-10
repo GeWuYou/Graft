@@ -217,23 +217,31 @@ def extract_links(text: str) -> list[tuple[int, str]]:
 
 def _clean_heading_text(raw: str) -> str:
     """Strip Markdown formatting from a heading while preserving literal underscores and code-span contents."""
-    # Strip image/link wrappers first so linked code headings like `[`foo_bar`](api.md)` keep `` `foo_bar` `` intact.
-    unlinked = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", raw)
-    unlinked = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", unlinked)
-    parts = re.split(r"(`[^`]+`)", unlinked)
-    cleaned_parts: list[str] = []
-    for part in parts:
-        if len(part) >= 2 and part.startswith("`") and part.endswith("`"):
-            cleaned_parts.append(part[1:-1])
-            continue
-        segment = re.sub(r"<[^>]+>", "", part)
-        segment = re.sub(r"\*\*(.+?)\*\*", r"\1", segment)
-        segment = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"\1", segment)
-        segment = re.sub(r"\*(.+?)\*", r"\1", segment)
-        segment = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", segment)
-        segment = re.sub(r"~~(.+?)~~", r"\1", segment)
-        cleaned_parts.append(segment)
-    return "".join(cleaned_parts).strip()
+    sentinel = "\x00"
+    while sentinel in raw:
+        sentinel += "\x00"
+
+    code_spans: list[str] = []
+
+    def _stash_code(match: re.Match[str]) -> str:
+        idx = len(code_spans)
+        code_spans.append(match.group(1))
+        return f"{sentinel}CODE{idx}{sentinel}"
+
+    # Protect code spans with placeholders before stripping outer links/formatting so both
+    # ``[`linked_code`](api.md)`` -> ``linked_code`` and `` `[label](target)` `` -> ``[label](target)`` work.
+    text = re.sub(r"`([^`]+)`", _stash_code, raw)
+    text = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"\1", text)
+    text = re.sub(r"\*(.+?)\*", r"\1", text)
+    text = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", text)
+    text = re.sub(r"~~(.+?)~~", r"\1", text)
+
+    token_re = re.compile(rf"{re.escape(sentinel)}CODE(\d+){re.escape(sentinel)}")
+    return token_re.sub(lambda m: code_spans[int(m.group(1))], text).strip()
 
 
 def extract_anchors(text: str) -> set[str]:
