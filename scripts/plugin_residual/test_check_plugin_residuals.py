@@ -64,7 +64,7 @@ class PluginResidualTests(unittest.TestCase):
 
     def test_skip_known_dependency_files(self) -> None:
         self.assertTrue(MODULE.should_skip("web/bun.lock"))
-        self.assertTrue(MODULE.should_skip("ai-plan/public/archive/topic/README.md"))
+        self.assertTrue(MODULE.should_skip("web/mock/example.ts"))
         self.assertFalse(MODULE.should_skip("AGENTS.md"))
 
     def test_classify_accepts_historical_governance_line(self) -> None:

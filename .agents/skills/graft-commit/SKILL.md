@@ -5,7 +5,7 @@ description: "Commit authorized Graft changes in validated logical slices while 
 
 # Graft Commit
 
-Use [root governance](../../../AGENTS.md) and [delivery details](../../../ai-plan/design/governance/ai/仓库协作与交付细则.md) for authorization, ownership, staging, branch safety, and message rules. Reuse the current startup receipt and validation evidence.
+Use [root governance](../../../AGENTS.md) and [delivery details](../../../engineering/design/governance/ai/仓库协作与交付细则.md) for authorization, ownership, staging, branch safety, and message rules. Reuse the current startup receipt and validation evidence.
 
 ## Scope and Repair
 

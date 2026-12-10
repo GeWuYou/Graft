@@ -7,11 +7,11 @@ description: "Design or adjust Graft admin UI using existing page masters, TDesi
 
 Use this skill for `web` page work that needs design governance, prompt discipline, or visible UI cleanup.
 
-Follow [root governance](../../../AGENTS.md) and [web guidance](../../../web/AGENTS.md). Reuse existing reading and review evidence. Read [DESIGN.md](../../../DESIGN.md), [visual design rules](../../../ai-plan/design/governance/frontend/前端视觉设计规范.md), and the relevant page master when creating or materially restructuring a page; a local copy/style fix only needs its affected guidance.
+Follow [root governance](../../../AGENTS.md) and [web guidance](../../../web/AGENTS.md). Reuse existing reading and review evidence. Read [DESIGN.md](../../../DESIGN.md), [visual design rules](../../../engineering/design/governance/frontend/前端视觉设计规范.md), and the relevant page master when creating or materially restructuring a page; a local copy/style fix only needs its affected guidance.
 
 ## 1. Resolve TDesign uncertainty
 
-Use [TDesign guidance](../../../ai-plan/design/governance/frontend/TDesign-MCP-辅助开发规范.md) for new or uncertain component APIs, DOM assumptions, selectors, or version behavior. Reuse trustworthy evidence from this task. With `framework=vue-next`, query component docs for API uncertainty, DOM for uncertain structure/overrides, and changelog for version risk. Query the component list only when the name or availability is unknown.
+Use [TDesign guidance](../../../engineering/design/governance/frontend/TDesign-MCP-辅助开发规范.md) for new or uncertain component APIs, DOM assumptions, selectors, or version behavior. Reuse trustworthy evidence from this task. With `framework=vue-next`, query component docs for API uncertainty, DOM for uncertain structure/overrides, and changelog for version risk. Query the component list only when the name or availability is unknown.
 
 When MCP is unavailable, use official documentation and record the concrete remaining gap. Report material query/adoption decisions; do not require a ritual query or an inapplicable report for an unchanged known API.
 

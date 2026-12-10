@@ -37,10 +37,10 @@ preflight_checks:
     must_equal: 0
 retrieval_receipt:
   governance:
-    path: ai-plan/design/governance/backend/数据库表设计与迁移规范.md
-    revision: sha256:c027f6b820d1be52114ea3add88f2c5ff2798250ca518e026f3a5cb36c04424c
+    path: engineering/design/governance/backend/数据库表设计与迁移规范.md
+    revision: sha256:7996f088828175f281dc9a2f37665d4d7fe1d7d905f77321dacc93d2da31c812
   lessons:
-    path: ai-plan/lessons/migrations.md
+    path: engineering/lessons/migrations.md
     revision: sha256:1430a424b26b2ef406ba8581d5584c5fdd18699657c9dfbcf184dfba563ae8cb
   lesson_ids:
     - MIG-001

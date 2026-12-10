@@ -22,13 +22,13 @@
 
 小文案、局部样式、已定位实现修复只读直接规则，不要求全量设计、页面方案或新 topic。
 
-- **新页面/页面重构/复杂布局**：[DESIGN](../DESIGN.md)、[前端视觉](../ai-plan/design/governance/frontend/前端视觉设计规范.md)、graft-web-vibe-coding
-- **模块/状态/路由/公共接口**：[前端架构](../ai-plan/design/architecture/前端架构设计.md)、graft-web-module-scaffold、对应根语义审查
-- **新增或不确定 TDesign API/DOM/版本**：[TDesign MCP](../ai-plan/design/governance/frontend/TDesign-MCP-辅助开发规范.md)
-- **UI 滚动/弹窗/图表/调试或检查配置**：[前端实现细则](../ai-plan/design/governance/frontend/前端实现与检查细则.md)
-- **共享契约；配置**：[契约](../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md)；[配置](../ai-plan/design/governance/platform/部署配置与运行时策略治理规范.md)
-- **i18n/locale/消息源**：graft-localization-governance；[前端架构](../ai-plan/design/architecture/前端架构设计.md)
-- **注释/组件文档**：[注释规范](../ai-plan/design/governance/ai/代码注释与模块文档规范.md)、graft-comment-governance
+- **新页面/页面重构/复杂布局**：[DESIGN](../DESIGN.md)、[前端视觉](../engineering/design/governance/frontend/前端视觉设计规范.md)、graft-web-vibe-coding
+- **模块/状态/路由/公共接口**：[前端架构](../engineering/design/architecture/前端架构设计.md)、graft-web-module-scaffold、对应根语义审查
+- **新增或不确定 TDesign API/DOM/版本**：[TDesign MCP](../engineering/design/governance/frontend/TDesign-MCP-辅助开发规范.md)
+- **UI 滚动/弹窗/图表/调试或检查配置**：[前端实现细则](../engineering/design/governance/frontend/前端实现与检查细则.md)
+- **共享契约；配置**：[契约](../engineering/design/governance/platform/契约治理与魔法值治理规范.md)；[配置](../engineering/design/governance/platform/部署配置与运行时策略治理规范.md)
+- **i18n/locale/消息源**：graft-localization-governance；[前端架构](../engineering/design/architecture/前端架构设计.md)
+- **注释/组件文档**：[注释规范](../engineering/design/governance/ai/代码注释与模块文档规范.md)、graft-comment-governance
 
 ## 页面与组件
 

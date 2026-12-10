@@ -54,8 +54,8 @@ CONSTRAINT_PREFIXES = (
 )
 RISK_LEVELS = ("L0", "L1", "L2", "L3", "L4", "L5")
 RISK_INDEX = {value: index for index, value in enumerate(RISK_LEVELS)}
-GOVERNANCE_PATH = "ai-plan/design/governance/backend/数据库表设计与迁移规范.md"
-LESSONS_PATH = "ai-plan/lessons/migrations.md"
+GOVERNANCE_PATH = "engineering/design/governance/backend/数据库表设计与迁移规范.md"
+LESSONS_PATH = "engineering/lessons/migrations.md"
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ Use this skill whenever an agent needs a reusable local worktree, needs to repor
 completed worktree to the pool. Root [AGENTS.md](../../../AGENTS.md) remains the source of truth for startup, commits, validation, and
 final integration.
 
-Read [delivery details](../../../ai-plan/design/governance/ai/仓库协作与交付细则.md) for the relevant worktree, integration, or ownership operation.
+Read [delivery details](../../../engineering/design/governance/ai/仓库协作与交付细则.md) for the relevant worktree, integration, or ownership operation.
 
 ## Model
 

@@ -7,7 +7,7 @@ description: "Classify Graft menus, UI routes, global pages, and object-detail e
 
 Apply [root governance](../../../AGENTS.md) and reuse this task’s startup and validation evidence.
 
-Use this skill before changing a Graft menu item, UI route, route-registration metadata, global entry point, or object-detail action. The canonical authority is [ai-plan/design/architecture/导航与资源路由信息架构规范.md](../../../ai-plan/design/architecture/导航与资源路由信息架构规范.md); this skill applies it and does not create a second navigation taxonomy.
+Use this skill before changing a Graft menu item, UI route, route-registration metadata, global entry point, or object-detail action. The canonical authority is [engineering/design/architecture/导航与资源路由信息架构规范.md](../../../engineering/design/architecture/导航与资源路由信息架构规范.md); this skill applies it and does not create a second navigation taxonomy.
 
 ## Required Classification
 

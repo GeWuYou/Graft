@@ -5,7 +5,7 @@ description: "Review platform authority, runtime boundaries, lifecycle, and exte
 
 # Graft Platform Architecture Review
 
-Use this skill as Graft's default semantic review layer. It complements `graft-boot`, design documents, domain-specific
+Use this skill as Graft's default semantic review layer. It complements root startup governance, design documents, domain-specific
 review skills, and repository validation; it does not create a second startup flow, architecture authority, planning
 system, or completion gate. Run it proactively during design and before implementation when a change could affect how
 Graft behaves as a platform, even when the user did not explicitly request an architecture review.
@@ -13,8 +13,8 @@ Graft behaves as a platform, even when the user did not explicitly request an ar
 ## Review Authority And Scope
 
 - Establish the product/module intent and the owning platform or module boundary before judging local code shape.
-- Treat the root [AGENTS.md](../../../AGENTS.md), relevant `ai-plan/design/**` documents, and [server/AGENTS.md](../../../server/AGENTS.md) or [web/AGENTS.md](../../../web/AGENTS.md) as
-  governance authority. When the scope includes `ai-plan/**`, also read and follow [ai-plan/AGENTS.md](../../../ai-plan/AGENTS.md). Treat module
+- Treat the root [AGENTS.md](../../../AGENTS.md), relevant `engineering/design/**` documents, and [server/AGENTS.md](../../../server/AGENTS.md) or [web/AGENTS.md](../../../web/AGENTS.md) as
+  governance authority. When the scope includes `ai-plan/**`, also read and follow [engineering/AGENTS.md](../../../engineering/AGENTS.md). Treat module
   descriptors, stable contracts, and `openapi/**` as their respective technical sources of truth.
 - Generated artifacts, page-local models, infrastructure manifests, and convenience wrappers are projections or
   implementation details unless an existing governance document explicitly makes them authoritative.

@@ -163,4 +163,4 @@ migration_started=false 和绑定操作的失败回执。同一源码的 beta.1/
 执行约束为单数据库一个活跃 Task Runtime。Controller 的跨 UID 文件访问使用 root、CHOWN 与 DAC_OVERRIDE，
 其余 capability 删除，网络关闭，根文件系统只读并启用 no-new-privileges。
 Secret Scan 的唯一历史合成值例外绑定规范化摘要、检测器、引入提交、文件与行号，完整扫描和其他结果阻断继续生效。
-本轮实现及验收历史见[主题归档](../../ai-plan/public/archive/containerized-platform-governance/README.md)。
+本轮实现及验收历史留存于 Git 历史（PR #351）。

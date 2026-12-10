@@ -11,7 +11,7 @@ Classify incoming frontend skill requests before implementation. Preserve Graft'
 
 ## Intake
 
-1. Reuse the current task startup receipt; restore it through root governance if missing or lost. For frontend work, read [web/AGENTS.md](../../../../web/AGENTS.md) and the relevant `ai-plan/design/` frontend governance docs before edits.
+1. Reuse the current task startup receipt; restore it through root governance if missing or lost. For frontend work, read [web/AGENTS.md](../../../../web/AGENTS.md) and the relevant `engineering/design/` frontend governance docs before edits.
 2. Identify the request category:
    - **direct**: Graft admin page, shell surface, TDesign component composition, route/menu/page/module work.
    - **conditional**: browser QA, screenshots, Figma intake, image generation, animation, accessibility review.

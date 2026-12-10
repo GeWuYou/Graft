@@ -13,7 +13,7 @@ second API authority, compatibility workflow, CI gate, or closeout format.
 
 ## Relevant Evidence
 
-Reuse startup and applicable subdomain guidance. Inspect the changed operation’s canonical OpenAPI/module contract, handler, and real caller chain. Use [API boundary governance](../../../ai-plan/design/governance/backend/服务端API边界与兼容治理规范.md) for public request/response changes and [contract governance](../../../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md) for shared semantic changes.
+Reuse startup and applicable subdomain guidance. Inspect the changed operation’s canonical OpenAPI/module contract, handler, and real caller chain. Use [API boundary governance](../../../engineering/design/governance/backend/服务端API边界与兼容治理规范.md) for public request/response changes and [contract governance](../../../engineering/design/governance/platform/契约治理与魔法值治理规范.md) for shared semantic changes.
 
 For cross-boundary APIs, use both [server](../../../server/AGENTS.md) and [web](../../../web/AGENTS.md) rules, without rereading already-established evidence. Do not load unrelated callers or a complete architecture set for a narrow operation change.
 

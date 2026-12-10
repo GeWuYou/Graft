@@ -20,7 +20,7 @@ handling; it does not generate PR prose.
 ## Preconditions
 
 1. Ensure the current turn already has the startup receipt required by [AGENTS.md](../../../AGENTS.md).
-2. Reuse root and [delivery rules](../../../ai-plan/design/governance/ai/仓库协作与交付细则.md); inspect CI/CD policy only if the requested PR action depends on it.
+2. Reuse root and [delivery rules](../../../engineering/design/governance/ai/仓库协作与交付细则.md); inspect CI/CD policy only if the requested PR action depends on it.
 3. Confirm the PR trigger is valid:
    - the user explicitly requested a PR for the current branch
    - a diagnosis-only request permits discovery and dry-run reporting; invoke the write helper only when PR creation/update is explicitly authorized

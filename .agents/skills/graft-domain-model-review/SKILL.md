@@ -8,7 +8,7 @@ description: "Review Graft domain terms, ownership, invariants, and lifecycle tr
 Apply [root governance](../../../AGENTS.md) and reuse this task’s startup and validation evidence.
 
 Use this skill as Graft's default semantic review layer for domain behavior. It complements the owning module,
-`ai-plan/design/domains/**`, architecture documents, API contracts, and repository validation; it does not create a
+`engineering/design/domains/**`, architecture documents, API contracts, and repository validation; it does not create a
 second domain authority, issue tracker, `CONTEXT.md`, or design/closeout workflow.
 
 ## Relevant Evidence
@@ -96,7 +96,7 @@ Use domain-specific fields only when they clarify a decision; do not repeat a se
 
 ## Guardrails
 
-- `ai-plan/design/domains/**` and the owning module contract remain the domain design authority.
+- `engineering/design/domains/**` and the owning module contract remain the domain design authority.
 - Do not introduce DDD ceremony, repositories, value objects, aggregates, CQRS, or event sourcing without a concrete
   invariant or boundary that benefits from it.
 - Do not use branded TypeScript IDs or duplicate lifecycle unions merely to make a model look more typed; preserve the

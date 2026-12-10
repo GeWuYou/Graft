@@ -17,11 +17,8 @@ Treat root [AGENTS.md](../../../AGENTS.md) as startup truth. This skill does not
    - server-only i18n work: [server/AGENTS.md](../../../server/AGENTS.md)
    - web-only locale work: [web/AGENTS.md](../../../web/AGENTS.md)
    - shared keys, menu, permissions, routes, OpenAPI, or schema metadata: both files
-3. Read [ai-plan/design/governance/platform/本地化与i18n治理规范.md](../../../ai-plan/design/governance/platform/本地化与i18n治理规范.md).
-4. Read [ai-plan/design/governance/platform/契约治理与魔法值治理规范.md](../../../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md) when adding or changing stable keys.
-5. Read [ai-plan/public/localization-governance/README.md](../../../ai-plan/public/localization-governance/README.md) when continuing the localization migration topic.
-6. For historical server locale ownership decisions, follow the active localization topic's links into
-   `ai-plan/public/archive/**`; do not assume the archived migration still has an active-topic path.
+3. Read [engineering/design/governance/platform/本地化与i18n治理规范.md](../../../engineering/design/governance/platform/本地化与i18n治理规范.md).
+4. Read [engineering/design/governance/platform/契约治理与魔法值治理规范.md](../../../engineering/design/governance/platform/契约治理与魔法值治理规范.md) when adding or changing stable keys.
 
 ## Authority Rules
 
@@ -56,7 +53,7 @@ Treat root [AGENTS.md](../../../AGENTS.md) as startup truth. This skill does not
 4. Keep backend locale infrastructure centralized in `server/internal/i18n`, but let resource ownership follow the owner package
    directory.
 5. Register owner-local embedded resources through runtime pre-registration before module `Register`; do not change facade or provider exposure.
-6. Treat core HTTP error copy as high blast radius; use the active topic recovery point for any migration order.
+6. Treat core HTTP error copy as high blast radius; verify current callers and tests before migrating any core error keys.
 7. Keep JSON Schema `x-i18n.titleKey`, `descriptionKey`, and `enumLabels` intact.
 8. For menus, widgets, quick links, retention jobs, cron actions, explorer metadata, permission display metadata, and config-definition visible fields, prefer locale-key/resource-backed authority and remove Go fallback copy when the current call chain supports it.
 9. Keep `LookupRequest.TemplateData` as the future template bridge; do not expose provider-specific template types.

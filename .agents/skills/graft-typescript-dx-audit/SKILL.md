@@ -15,8 +15,8 @@ second type authority, utility-type library, frontend architecture, type-test fr
 
 Reuse startup, web guidance, and prior contract evidence. Inspect the changed public type and actual callers first.
 
-- Wire types or shared semantic changes: inspect the canonical OpenAPI/module contract and the affected [contract governance](../../../ai-plan/design/governance/platform/契约治理与魔法值治理规范.md).
-- Module ownership or layering changes: consult [frontend architecture](../../../ai-plan/design/architecture/前端架构设计.md).
+- Wire types or shared semantic changes: inspect the canonical OpenAPI/module contract and the affected [contract governance](../../../engineering/design/governance/platform/契约治理与魔法值治理规范.md).
+- Module ownership or layering changes: consult [frontend architecture](../../../engineering/design/architecture/前端架构设计.md).
 - Query, permission, lifecycle, or API concerns: cover the changed concern in the integrated review and load its specialized skill only for missing detail.
 
 An internal TypeScript edit without public-contract or caller impact does not require this complete workflow.
