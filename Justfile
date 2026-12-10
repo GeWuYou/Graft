@@ -31,6 +31,7 @@ help:
       '  just migrate-up        Apply pending Atlas migrations' \
       '  just migrate-validate  Validate migration assets without a DB connection' \
       '  just migration-check   Run the full migration governance gate' \
+      '  just compose-check     Run offline parse-only validation across all Compose stacks' \
       '  just compose-up        Start repository Docker Compose services' \
       '  just compose-down      Stop repository Docker Compose services' \
       '  just ensure-openapi-bundle Ensure the generated OpenAPI bundle exists and is fresh' \
@@ -104,7 +105,7 @@ ci-impact *args:
 check-governance:
     python3 -B scripts/validate_ai_governance.py
     python3 -B scripts/validate_shared_asset_registries.py
-    python3 -B -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_check_suite.py scripts/test_ci_impact.py
+    python3 -B -m unittest scripts/test_local_validation.py scripts/test_governance_workflow.py scripts/test_ci_runtime_artifacts.py scripts/test_build_runtime_acceptance.py scripts/test_check_suite.py scripts/test_ci_impact.py scripts/test_check_compose_parse.py
     node --test scripts/test-turbo.mjs
 
 lint:
@@ -166,6 +167,9 @@ migration-check:
     python3 scripts/check_migration_versions.py --mode all
     python3 scripts/validate_sql_migrations.py --changed --base-ref "$(git merge-base origin/main HEAD)"
     python3 scripts/check_migration_bootstrap.py
+
+compose-check:
+    python3 -B scripts/check_compose_parse.py
 
 compose-up:
     docker compose pull

@@ -318,3 +318,12 @@ class LocalValidationTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([item["exit"] for item in results], [0, 3])
         self.assertEqual(run.call_count, 2)
+
+    def test_compose_file_schedules_parse_only_check_when_script_exists(self):
+        self.write("scripts/check_compose_parse.py", "# stub\n")
+        self.write("compose.yml", "services: {}\n")
+        plan = make_plan(self.root, ["compose.yml"], [])
+        self.assertEqual(plan["gaps"], [])
+        self.assertIn("compose-parse", [check["name"] for check in plan["checks"]])
+        selection = {item["file"]: item for item in plan["selection"]}
+        self.assertIn("compose-parse", selection["compose.yml"]["covered_by"])

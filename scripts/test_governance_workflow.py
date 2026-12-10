@@ -222,3 +222,12 @@ class GovernanceWorkflowTests(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertIn("timeout-minutes", job)
 
+    def test_compose_parse_only_gate_is_wired_and_required(self):
+        self.assertIn("compose-parse-check", self.jobs)
+        self.assertIn("compose-parse-check", self.jobs["required-checks"]["needs"])
+        job = self.jobs["compose-parse-check"]
+        self.assertIn("timeout-minutes", job)
+        commands = "\n".join(step.get("run", "") for step in job["steps"])
+        self.assertIn("python3 scripts/check_compose_parse.py", commands)
+        self.assertIn("scripts/test_check_compose_parse.py", commands)
+

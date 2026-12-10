@@ -21,7 +21,7 @@ FULL = "__full__"
 # Blocking pull-request-validation jobs (report-only jobs are not selection targets).
 ALL_JOBS = frozenset({
     "line-ending-check", "secret-scan", "contract-governance-check", "ai-governance-check",
-    "web-check", "cross-boundary-contract-freshness", "openapi-breaking-check",
+    "compose-parse-check", "web-check", "cross-boundary-contract-freshness", "openapi-breaking-check",
     "migration-bootstrap", "server-lint", "server-build-test", "local-runtime-acceptance",
     "required-checks",
 })
@@ -48,6 +48,7 @@ SHARED_SURFACE_PATHS = (
 
 JOB_SUITE_GROUPS = {
     "ai-governance-check": ["governance"],
+    "compose-parse-check": ["compose"],
     "cross-boundary-contract-freshness": ["openapi"],
     "openapi-breaking-check": ["openapi"],
     "server-lint": ["core"],

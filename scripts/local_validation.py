@@ -250,6 +250,16 @@ def make_plan(
             *github_yamls]))
         for name in github_yamls:
             coverage[name].append("workflow-yaml")
+    compose_yamls = [
+        name for name in names
+        if not name.startswith("server/")
+        and PurePosixPath(name).name.startswith(("compose", "docker-compose"))
+        and name.endswith((".yml", ".yaml"))
+    ]
+    if compose_yamls and (root / "scripts/check_compose_parse.py").is_file():
+        checks.append(Check("compose-parse", [sys.executable, "-B", "scripts/check_compose_parse.py"]))
+        for name in compose_yamls:
+            coverage[name].append("compose-parse")
     unique_checks: list[Check] = []
     seen_commands: set[tuple[str, tuple[str, ...]]] = set()
     for check in checks:

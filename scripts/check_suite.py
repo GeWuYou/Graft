@@ -50,7 +50,8 @@ GROUPS: dict[str, tuple[SuiteCheck, ...]] = {
                      "scripts/test_ci_runtime_artifacts.py",
                      "scripts/test_build_runtime_acceptance.py",
                      "scripts/test_check_suite.py",
-                     "scripts/test_ci_impact.py"]),
+                     "scripts/test_ci_impact.py",
+                     "scripts/test_check_compose_parse.py"]),
             group="governance",
         ),
         SuiteCheck("turbo-tests", ["node", "--test", "scripts/test-turbo.mjs"], group="governance"),
@@ -66,7 +67,7 @@ GROUPS: dict[str, tuple[SuiteCheck, ...]] = {
     ),
     "compose": (
         SuiteCheck("migration-governance", ["just", "migration-check"], group="compose"),
-        SuiteCheck("compose-config", ["docker", "compose", "config", "--quiet"], group="compose"),
+        SuiteCheck("compose-config", _python(["scripts/check_compose_parse.py"]), group="compose"),
     ),
     "frontend-source": (
         SuiteCheck("web-lint-i18n", ["bun", "run", "lint:i18n"], cwd="web", group="frontend-source"),

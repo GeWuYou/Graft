@@ -42,6 +42,10 @@ backend buildtest 先运行 OpenAPI bundle）；`--deadline-seconds` 是进程�
 治理/迁移表面选择子集并始终包含 hygiene 与 summary job；输出带逐路径规则证据与本地套件组提示。
 该选择仅供本地参考，CI 仍按 workflow 定义完整执行。
 
+`just compose-check`（`scripts/check_compose_parse.py`）对仓库全部开发、测试与生产 Compose
+文件执行离线 parse-only 校验：以 `/dev/null` 作为环境文件、注入占位 digest 并禁用 Docker daemon
+与宿主机认证配置，且检出任何未登记的新 Compose 文件；PR 流水线中由阻断 job `Compose Parse-Only Check` 自动执行。
+
 ## Bun workspace 与 Turbo
 
 根 `package.json`、`bun.lock` 统一管理 JavaScript 依赖，`bun install --frozen-lockfile` 在根目录执行。
