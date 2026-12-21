@@ -293,7 +293,7 @@ jobs:
 
       - name: Publish web test report
         if: always() && hashFiles('web/.tmp/test-results/ctrf-report.json') != ''
-        uses: ctrf-io/github-test-reporter@c2e2997afb89a9a515d83121ce7499e272630446
+        uses: ctrf-io/github-test-reporter@15e755e3b91ecb55ad8f58428be50691d30d4c41
         with:
           report-path: ./web/.tmp/test-results/ctrf-report.json
           github-report: true
@@ -651,7 +651,7 @@ jobs:
 
       - name: Publish server test report
         if: always()
-        uses: ctrf-io/github-test-reporter@c2e2997afb89a9a515d83121ce7499e272630446
+        uses: ctrf-io/github-test-reporter@15e755e3b91ecb55ad8f58428be50691d30d4c41
         with:
           report-path: ./.tmp/test-results/server-go-test-ctrf.json
           github-report: true
