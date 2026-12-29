@@ -1,6 +1,7 @@
 {
   "name": "graft-tools",
   "private": true,
+  "license": "AGPL-3.0-only",
   "scripts": {
     "quality:eff-u-code": "python3 scripts/run_eff_u_code.py",
     "quality:eff-u-code:score:changed": "python3 scripts/run_eff_u_code.py all",

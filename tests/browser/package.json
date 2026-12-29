@@ -1,6 +1,7 @@
 {
   "name": "graft-browser-acceptance",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "devDependencies": {
     "@playwright/test": "^1.57.0"
